@@ -1,0 +1,306 @@
+package br.joao.launcher.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import br.joao.launcher.data.AppEntry
+import br.joao.launcher.data.Category
+
+class DrawerActions(
+    val close: () -> Unit,
+    val open: (AppEntry) -> Unit,
+    val moveTo: (AppEntry, Category) -> Unit,
+    val details: (AppEntry) -> Unit,
+    val uninstall: (AppEntry) -> Unit,
+    val musicAccess: () -> Unit,
+    val bluetoothAccess: () -> Unit,
+    val applyWallpaper: () -> Unit,
+    val defaultLauncher: () -> Unit,
+)
+
+@Composable
+fun DrawerScreen(apps: List<AppEntry>, actions: DrawerActions) {
+    var tab by rememberSaveable { mutableStateOf(Category.CONVERSAS) }
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var menuOpen by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<AppEntry?>(null) }
+
+    val density = LocalDensity.current
+    val threshold = with(density) { 80.dp.toPx() }
+    val closeOnOverscroll = remember {
+        object : NestedScrollConnection {
+            var pulled = 0f
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (available.y > 0) {
+                    pulled += available.y
+                    if (pulled > threshold) {
+                        pulled = 0f; actions.close()
+                    }
+                } else if (consumed.y != 0f) {
+                    pulled = 0f
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
+    val shown = if (searching && query.isNotBlank()) {
+        apps.filter { it.label.contains(query.trim(), ignoreCase = true) }
+    } else if (searching) {
+        apps
+    } else {
+        apps.filter { it.category == tab }
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Palette.Panel)
+            .pointerInput(Unit) {
+                var total = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { total = 0f },
+                    onDragEnd = { if (total > threshold) actions.close() },
+                    onVerticalDrag = { _, dy -> total += dy },
+                )
+            },
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.ime))
+                .padding(horizontal = 20.dp),
+        ) {
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).tap("Voltar para a tela inicial", actions.close), contentAlignment = Alignment.CenterStart) {
+                    Glyph("back", 22.dp)
+                }
+                Spacer(Modifier.weight(1f))
+                Txt("Deslize para baixo para fechar", 11.5.sp, color = Color(0x8CF4F6F8))
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            Row(
+                Modifier.fillMaxWidth().padding(start = 6.dp, bottom = 18.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                if (searching) {
+                    SearchField(query, { query = it }, Modifier.weight(1f))
+                    Box(
+                        Modifier.size(44.dp).tap("Fechar pesquisa") { searching = false; query = "" },
+                        contentAlignment = Alignment.Center,
+                    ) { Glyph("close", 20.dp) }
+                } else {
+                    Txt(tab.label, 30.sp, family = Fonts.Tech, weight = FontWeight.SemiBold, letterSpacing = 0.5.sp, modifier = Modifier.weight(1f))
+                    Box(Modifier.size(44.dp).tap("Pesquisar apps") { searching = true }, contentAlignment = Alignment.Center) {
+                        Glyph("search", 20.dp)
+                    }
+                    Box(Modifier.size(44.dp).tap("Mais opções") { menuOpen = true }, contentAlignment = Alignment.Center) {
+                        Glyph("more", 20.dp)
+                    }
+                }
+            }
+
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(5),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 196.dp, max = 430.dp).nestedScroll(closeOnOverscroll),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(shown, key = { it.component.flattenToString() }) { app ->
+                    AppCell(app, onClick = { actions.open(app) }, onLongClick = { selected = app })
+                }
+            }
+
+            if (!searching) {
+                Spacer(Modifier.height(22.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x14FFFFFF)))
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp)) {
+                    Category.entries.forEach { c ->
+                        val active = c == tab
+                        Column(
+                            Modifier.weight(1f).height(52.dp).tap(c.label) { tab = c },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Glyph(c.glyph, 22.dp, tint = if (active) Palette.Ink else Palette.Ink.copy(alpha = 0.55f), accent = if (active) Palette.Red else Palette.Red.copy(alpha = 0.55f))
+                            Spacer(Modifier.height(7.dp))
+                            Box(
+                                Modifier.width(18.dp).height(3.dp).clip(RoundedCornerShape(2.dp))
+                                    .background(if (active) Palette.Red else Color.Transparent),
+                            )
+                        }
+                    }
+                }
+            } else {
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+
+    if (menuOpen) {
+        OptionsDialog(
+            title = "Opções",
+            onDismiss = { menuOpen = false },
+            options = listOf(
+                "Mostrar a música (acesso a notificações)" to actions.musicAccess,
+                "Baterias do relógio e fones (Bluetooth)" to actions.bluetoothAccess,
+                "Aplicar papel de parede (início e bloqueio)" to actions.applyWallpaper,
+                "Escolher o launcher padrão" to actions.defaultLauncher,
+            ),
+        )
+    }
+
+    selected?.let { app ->
+        OptionsDialog(
+            title = app.label,
+            onDismiss = { selected = null },
+            options = Category.entries.filter { it != app.category }.map { c ->
+                "Mover para ${c.label}" to { actions.moveTo(app, c) }
+            } + listOf(
+                "Informações do app" to { actions.details(app) },
+                "Desinstalar" to { actions.uninstall(app) },
+            ),
+        )
+    }
+}
+
+@Composable
+private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Box(modifier.height(44.dp), contentAlignment = Alignment.CenterStart) {
+        if (value.isEmpty()) Txt("Pesquisar apps", 22.sp, family = Fonts.Tech, weight = FontWeight.SemiBold, color = Palette.InkMuted)
+        BasicTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = true,
+            cursorBrush = SolidColor(Palette.Red),
+            textStyle = TextStyle(color = Palette.Ink, fontSize = 22.sp, fontFamily = Fonts.Tech, fontWeight = FontWeight.SemiBold),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AppCell(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .combinedClickable(interactionSource = null, indication = null, onClick = onClick, onLongClick = onLongClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        AppIcon(app, 30.dp)
+        Spacer(Modifier.height(8.dp))
+        Txt(app.label, 10.5.sp, weight = FontWeight.SemiBold, color = Palette.InkSoft, maxLines = 1)
+    }
+}
+
+@Composable
+fun AppIcon(app: AppEntry, size: Dp) {
+    when {
+        app.glyph != null -> Glyph(app.glyph, size)
+        app.mono != null -> Image(app.mono, contentDescription = null, modifier = Modifier.size(size + 4.dp))
+        else -> Box(
+            Modifier.size(size).clip(CircleShape).border(1.6.dp, Palette.Ink, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Txt(app.label.take(1).uppercase(), (size.value * 0.5f).sp, family = Fonts.Display, weight = FontWeight.Black)
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 2.dp).size(5.dp)
+                    .clip(CircleShape).background(Palette.Red),
+            )
+        }
+    }
+}
+
+@Composable
+private fun OptionsDialog(title: String, onDismiss: () -> Unit, options: List<Pair<String, () -> Unit>>) {
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xFF17181B))
+                .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(24.dp))
+                .padding(vertical = 14.dp),
+        ) {
+            Txt(title, 18.sp, family = Fonts.Tech, weight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp))
+            Box(Modifier.padding(horizontal = 22.dp).width(26.dp).height(3.dp).background(Palette.Red))
+            Spacer(Modifier.height(8.dp))
+            options.forEach { (label, action) ->
+                Txt(
+                    label, 15.sp, weight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .tap { onDismiss(); action() }
+                        .padding(horizontal = 22.dp, vertical = 13.dp),
+                )
+            }
+            Txt(
+                "Cancelar", 14.sp, color = Palette.InkMuted,
+                modifier = Modifier.fillMaxWidth().tap(onClick = onDismiss).padding(horizontal = 22.dp, vertical = 12.dp),
+            )
+        }
+    }
+}
+
+@Suppress("unused")
+private val center = TextAlign.Center
