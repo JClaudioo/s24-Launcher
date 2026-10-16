@@ -44,6 +44,7 @@ import br.joao.launcher.ui.DrawerActions
 import br.joao.launcher.ui.DrawerScreen
 import br.joao.launcher.ui.HomeActions
 import br.joao.launcher.ui.HomeScreen
+import br.joao.launcher.widget.LockWidget
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -73,10 +74,11 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
 
+        val app = application as LauncherApp
         appsRepo = AppRepository(this)
-        batteries = BatteryMonitor(this)
+        batteries = app.batteries
         media = MediaMonitor(this)
-        weatherRepo = WeatherRepository(this)
+        weatherRepo = app.weather
         weather = weatherRepo.cached()
 
         if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
@@ -139,7 +141,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        batteries.stop()
         media.stop()
         super.onDestroy()
     }
@@ -155,7 +156,10 @@ class MainActivity : ComponentActivity() {
         if (nowMs - lastWeather < 20 * 60 * 1000L && weather != null) return
         lastWeather = nowMs
         lifecycleScope.launch {
-            weatherRepo.refresh()?.let { weather = it }
+            weatherRepo.refresh()?.let {
+                weather = it
+                LockWidget.updateAll(this@MainActivity)
+            }
         }
     }
 

@@ -26,6 +26,9 @@ class WeatherRepository(private val context: Context) {
     private val prefs = context.getSharedPreferences("clima", Context.MODE_PRIVATE)
     private val ptBR = Locale("pt", "BR")
 
+    fun isStale(maxAgeMs: Long = 20 * 60 * 1000L): Boolean =
+        System.currentTimeMillis() - prefs.getLong("at", 0L) > maxAgeMs
+
     fun cached(): WeatherState? = prefs.getString("json", null)?.let { runCatching { parse(JSONObject(it)) }.getOrNull() }
 
     suspend fun refresh(): WeatherState? = withContext(Dispatchers.IO) {
@@ -44,7 +47,7 @@ class WeatherRepository(private val context: Context) {
             conn.disconnect()
             val json = JSONObject(body)
             val state = parse(json)
-            prefs.edit().putString("json", body).apply()
+            prefs.edit().putString("json", body).putLong("at", System.currentTimeMillis()).apply()
             state
         }.getOrNull()
     }
