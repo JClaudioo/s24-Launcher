@@ -4,6 +4,10 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCallback
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -11,8 +15,12 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.BatteryManager
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.util.UUID
 
 enum class DeviceKind(val label: String, val glyph: String) {
     PHONE("Celular", "device"),
@@ -34,6 +42,8 @@ class BatteryMonitor(private val context: Context) {
     private var phone = BatteryItem(DeviceKind.PHONE, -1)
     private val bt = LinkedHashMap<String, BatteryItem>()
     private var registered = false
+    private val gattTried = HashMap<String, Long>()
+    private val main = Handler(Looper.getMainLooper())
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
@@ -100,6 +110,10 @@ class BatteryMonitor(private val context: Context) {
         runCatching {
             bt.clear()
             adapter.bondedDevices?.forEach { d -> if (isConnected(d)) add(d, batteryOf(d)) }
+            // Relógios como Amazfit/Zepp ficam conectados por Bluetooth de baixo consumo (GATT).
+            context.getSystemService(BluetoothManager::class.java)
+                ?.getConnectedDevices(BluetoothProfile.GATT)
+                ?.forEach { d -> if (!bt.containsKey(d.address)) add(d, batteryOf(d)) }
         }
     }
 
@@ -114,6 +128,49 @@ class BatteryMonitor(private val context: Context) {
         val lvl = if (level >= 0) level else previous?.level ?: -1
         bt.remove(d.address)
         bt[d.address] = BatteryItem(kind, lvl, address = d.address)
+        if (lvl < 0 && kind == DeviceKind.WATCH) readGattBattery(d)
+    }
+
+    /**
+     * Muitos relógios (Amazfit, por exemplo) não repassam a bateria ao Android.
+     * Tenta ler direto do relógio pelo serviço padrão de bateria do Bluetooth (0x180F).
+     */
+    @SuppressLint("MissingPermission")
+    private fun readGattBattery(d: BluetoothDevice) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - (gattTried[d.address] ?: 0L) < 10 * 60 * 1000L) return
+        gattTried[d.address] = now
+        runCatching {
+            d.connectGatt(context, false, object : BluetoothGattCallback() {
+                override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
+                    when (newState) {
+                        BluetoothProfile.STATE_CONNECTED -> g.discoverServices()
+                        BluetoothProfile.STATE_DISCONNECTED -> g.close()
+                    }
+                }
+
+                override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
+                    val ch = g.getService(BATTERY_SERVICE)?.getCharacteristic(BATTERY_LEVEL)
+                    if (ch == null || !g.readCharacteristic(ch)) g.disconnect()
+                }
+
+                override fun onCharacteristicRead(
+                    g: BluetoothGatt,
+                    characteristic: BluetoothGattCharacteristic,
+                    value: ByteArray,
+                    status: Int,
+                ) {
+                    if (status == BluetoothGatt.GATT_SUCCESS && value.isNotEmpty()) {
+                        val level = value[0].toInt() and 0xFF
+                        main.post {
+                            bt[d.address]?.let { bt[d.address] = it.copy(level = level.coerceIn(0, 100)) }
+                            publish()
+                        }
+                    }
+                    g.disconnect()
+                }
+            }, BluetoothDevice.TRANSPORT_LE)
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -122,7 +179,7 @@ class BatteryMonitor(private val context: Context) {
         val major = runCatching { d.bluetoothClass?.majorDeviceClass }.getOrNull()
         return when {
             major == BluetoothClass.Device.Major.WEARABLE -> DeviceKind.WATCH
-            name.contains("watch") || name.contains("relógio") || name.contains("band") -> DeviceKind.WATCH
+            WATCH_NAMES.any { name.contains(it) } -> DeviceKind.WATCH
             major == BluetoothClass.Device.Major.AUDIO_VIDEO -> DeviceKind.BUDS
             listOf("bud", "pods", "fone", "headset", "earphone", "jbl", "airdots", "freebuds").any { name.contains(it) } ->
                 DeviceKind.BUDS
@@ -137,6 +194,12 @@ class BatteryMonitor(private val context: Context) {
         runCatching { d.javaClass.getMethod("getBatteryLevel").invoke(d) as Int }.getOrDefault(-1)
 
     companion object {
+        private val BATTERY_SERVICE: UUID = UUID.fromString("0000180f-0000-1000-8000-00805f9b34fb")
+        private val BATTERY_LEVEL: UUID = UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb")
+        private val WATCH_NAMES = listOf(
+            "watch", "relógio", "relogio", "band", "amazfit", "gts", "gtr", "bip", "zepp", "huami",
+            "garmin", "forerunner", "venu", "fitbit", "versa", "polar", "suunto", "haylou", "colmi",
+        )
         const val ACTION_BATTERY_LEVEL_CHANGED = "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED"
         const val EXTRA_BATTERY_LEVEL = "android.bluetooth.device.extra.BATTERY_LEVEL"
     }
