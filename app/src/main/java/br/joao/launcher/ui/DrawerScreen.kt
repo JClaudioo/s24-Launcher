@@ -69,11 +69,13 @@ class DrawerActions(
     val bluetoothAccess: () -> Unit,
     val applyWallpaper: () -> Unit,
     val defaultLauncher: () -> Unit,
+    val echoAddress: () -> Unit,
 )
 
 @Composable
 fun DrawerScreen(apps: List<AppEntry>, actions: DrawerActions) {
-    var tab by rememberSaveable { mutableStateOf(Category.CONVERSAS) }
+    // null = categoria "Todos" (todos os apps em ordem alfabética), a primeira aba
+    var tab by rememberSaveable { mutableStateOf<Category?>(null) }
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var menuOpen by remember { mutableStateOf(false) }
@@ -101,6 +103,8 @@ fun DrawerScreen(apps: List<AppEntry>, actions: DrawerActions) {
     val shown = if (searching && query.isNotBlank()) {
         apps.filter { it.label.contains(query.trim(), ignoreCase = true) }
     } else if (searching) {
+        apps
+    } else if (tab == null) {
         apps
     } else {
         apps.filter { it.category == tab }
@@ -146,7 +150,11 @@ fun DrawerScreen(apps: List<AppEntry>, actions: DrawerActions) {
                         contentAlignment = Alignment.Center,
                     ) { Glyph("close", 20.dp) }
                 } else {
-                    Txt(tab.label, 30.sp, family = Fonts.Tech, weight = FontWeight.SemiBold, letterSpacing = 0.5.sp, modifier = Modifier.weight(1f))
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
+                        Txt(tab?.label ?: "Todos", 30.sp, family = Fonts.Tech, weight = FontWeight.SemiBold, letterSpacing = 0.5.sp)
+                        Spacer(Modifier.width(10.dp))
+                        Txt("${shown.size} apps", 12.sp, weight = FontWeight.SemiBold, color = Palette.InkMuted, modifier = Modifier.padding(bottom = 5.dp))
+                    }
                     Box(Modifier.size(44.dp).tap("Pesquisar apps") { searching = true }, contentAlignment = Alignment.Center) {
                         Glyph("search", 20.dp)
                     }
@@ -171,14 +179,14 @@ fun DrawerScreen(apps: List<AppEntry>, actions: DrawerActions) {
                 Spacer(Modifier.height(22.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x14FFFFFF)))
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp)) {
-                    Category.entries.forEach { c ->
+                    (listOf<Category?>(null) + Category.entries).forEach { c ->
                         val active = c == tab
                         Column(
-                            Modifier.weight(1f).height(52.dp).tap(c.label) { tab = c },
+                            Modifier.weight(1f).height(52.dp).tap(c?.label ?: "Todos") { tab = c },
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Glyph(c.glyph, 22.dp, tint = if (active) Palette.Ink else Palette.Ink.copy(alpha = 0.55f), accent = if (active) Palette.Red else Palette.Red.copy(alpha = 0.55f))
+                            Glyph(c?.glyph ?: "all", 22.dp, tint = if (active) Palette.Ink else Palette.Ink.copy(alpha = 0.55f), accent = if (active) Palette.Red else Palette.Red.copy(alpha = 0.55f))
                             Spacer(Modifier.height(7.dp))
                             Box(
                                 Modifier.width(18.dp).height(3.dp).clip(RoundedCornerShape(2.dp))
@@ -202,6 +210,7 @@ fun DrawerScreen(apps: List<AppEntry>, actions: DrawerActions) {
                 "Baterias do relógio e fones (Bluetooth)" to actions.bluetoothAccess,
                 "Aplicar papel de parede (início e bloqueio)" to actions.applyWallpaper,
                 "Escolher o launcher padrão" to actions.defaultLauncher,
+                "Endereço do Echo (Modo Casa)" to actions.echoAddress,
             ),
         )
     }

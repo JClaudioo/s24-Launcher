@@ -1,0 +1,166 @@
+package br.joao.launcher.data
+
+import android.content.Context
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/** Estado do Echo (Modo Casa), lido pela rede de casa. */
+data class CasaState(
+    val acConfigured: Boolean,
+    val acOn: Boolean,
+    val acTarget: Int,
+    val acRoom: Int?,
+    val acMode: String,
+    val acModeLabel: String,
+    val acFanLabel: String,
+    val acSleep: Boolean,
+    val acTurbo: Boolean,
+    val musicActive: Boolean,
+    val musicPlaying: Boolean,
+    val musicTitle: String,
+    val musicArtist: String,
+    val volume: Int,
+) {
+    companion object {
+        fun from(j: JSONObject): CasaState {
+            val ac = j.optJSONObject("ac") ?: JSONObject()
+            val m = j.optJSONObject("music") ?: JSONObject()
+            return CasaState(
+                acConfigured = ac.optBoolean("configured"),
+                acOn = ac.optBoolean("on"),
+                acTarget = ac.optInt("target", 23),
+                acRoom = if (ac.isNull("room") || !ac.has("room")) null else ac.optInt("room"),
+                acMode = ac.optString("mode", "cold"),
+                acModeLabel = ac.optString("modeLabel", "Frio"),
+                acFanLabel = ac.optString("fanLabel", "Auto"),
+                acSleep = ac.optBoolean("sleep"),
+                acTurbo = ac.optBoolean("turbo"),
+                musicActive = m.optBoolean("active"),
+                musicPlaying = m.optBoolean("playing"),
+                musicTitle = m.optString("title"),
+                musicArtist = m.optString("artist"),
+                volume = j.optInt("volume", 0),
+            )
+        }
+    }
+}
+
+/**
+ * Conversa com o launcher do Echo Show (versão 3.1.1 ou mais nova) pela rede de casa.
+ * Acha o Echo sozinho pelo anúncio "_echocasa._tcp" (NSD); o último endereço fica guardado,
+ * e dá para digitar o IP na mão pelo menu da gaveta.
+ */
+class CasaClient(private val context: Context) {
+    private val prefs = context.getSharedPreferences("casa", Context.MODE_PRIVATE)
+    private val scope: CoroutineScope = MainScope()
+
+    private val _state = MutableStateFlow<CasaState?>(null)
+    /** Último estado do Echo; null = Echo fora de alcance (fora de casa ou desligado). */
+    val state: StateFlow<CasaState?> = _state
+
+    private var poller: Job? = null
+    private var nsd: NsdManager? = null
+    private var discovery: NsdManager.DiscoveryListener? = null
+
+    var host: String?
+        get() = prefs.getString("host", null)
+        set(value) { prefs.edit().putString("host", value?.trim()?.ifBlank { null }).apply() }
+
+    /** Começa a acompanhar o Echo (a cada 4 s enquanto a tela inicial estiver aberta). */
+    fun start() {
+        discover()
+        if (poller?.isActive == true) return
+        poller = scope.launch {
+            while (isActive) {
+                refresh()
+                delay(4000)
+            }
+        }
+    }
+
+    fun stop() {
+        poller?.cancel()
+        poller = null
+        discovery?.let { d -> runCatching { nsd?.stopServiceDiscovery(d) } }
+        discovery = null
+    }
+
+    suspend fun refresh() {
+        _state.value = request("/status")
+    }
+
+    /** Envia um comando (ex.: "/ac?power=toggle") e já atualiza o estado com a resposta. */
+    fun send(path: String) {
+        scope.launch {
+            request(path)?.let { _state.value = it }
+        }
+    }
+
+    fun encode(s: String): String = URLEncoder.encode(s, "UTF-8")
+
+    private suspend fun request(path: String): CasaState? = withContext(Dispatchers.IO) {
+        val h = host ?: return@withContext null
+        runCatching {
+            val conn = URL("http://$h:$PORT$path").openConnection() as HttpURLConnection
+            conn.connectTimeout = 1500
+            conn.readTimeout = 3500
+            try {
+                val text = conn.inputStream.bufferedReader().use { it.readText() }
+                CasaState.from(JSONObject(text))
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrNull()
+    }
+
+    /** Procura o Echo na rede (anúncio NSD) e guarda o endereço quando acha. */
+    @Suppress("DEPRECATION")
+    private fun discover() {
+        if (discovery != null) return
+        val manager = context.getSystemService(NsdManager::class.java) ?: return
+        nsd = manager
+        val listener = object : NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(serviceType: String) {}
+            override fun onDiscoveryStopped(serviceType: String) {}
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) { discovery = null }
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
+            override fun onServiceLost(service: NsdServiceInfo) {}
+            override fun onServiceFound(service: NsdServiceInfo) {
+                if (!service.serviceType.contains("_echocasa")) return
+                runCatching {
+                    manager.resolveService(service, object : NsdManager.ResolveListener {
+                        override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {}
+                        override fun onServiceResolved(info: NsdServiceInfo) {
+                            val ip = info.host?.hostAddress ?: return
+                            if (ip.contains(":")) return // só IPv4
+                            host = ip
+                            scope.launch { refresh() }
+                        }
+                    })
+                }
+            }
+        }
+        discovery = listener
+        runCatching { manager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }
+            .onFailure { discovery = null }
+    }
+
+    companion object {
+        const val PORT = 8765
+        const val SERVICE_TYPE = "_echocasa._tcp"
+    }
+}

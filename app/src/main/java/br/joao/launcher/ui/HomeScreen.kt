@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.joao.launcher.data.BatteryItem
+import br.joao.launcher.data.CasaState
 import br.joao.launcher.data.WeatherState
 import br.joao.launcher.media.NowPlaying
 import kotlinx.coroutines.delay
@@ -68,6 +69,7 @@ class HomeActions(
     val openDrawer: () -> Unit,
     val notifications: () -> Unit,
     val openWeather: () -> Unit,
+    val openCasa: () -> Unit,
 )
 
 private val ptBR = Locale("pt", "BR")
@@ -112,6 +114,7 @@ fun HomeScreen(
     music: NowPlaying?,
     hasMediaAccess: Boolean,
     batteries: List<BatteryItem>,
+    casa: CasaState?,
     dock: List<DockItem>,
     actions: HomeActions,
 ) {
@@ -142,7 +145,12 @@ fun HomeScreen(
             Spacer(Modifier.height(30.dp))
             MusicPlayer(music, hasMediaAccess, actions)
             Spacer(Modifier.height(26.dp))
-            Batteries(batteries)
+            // Baterias à esquerda e, ao lado, o widget Casa (Echo Show)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Batteries(batteries)
+                Spacer(Modifier.width(18.dp))
+                CasaWidget(casa, music, actions.openCasa, Modifier.weight(1f))
+            }
             Spacer(Modifier.weight(1f))
             Dock(dock, actions.openDrawer)
             Spacer(Modifier.height(14.dp))

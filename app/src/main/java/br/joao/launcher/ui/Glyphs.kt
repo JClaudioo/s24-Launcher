@@ -165,6 +165,21 @@ object Glyphs {
         "close" to listOf(p("M6 6l12 12M18 6L6 18")),
         "bolt" to listOf(p("M13 3L5 14h6l-1 7 8-11h-6z", red = true)),
         "disc" to listOf(p(circle(12f, 12f, 8.5f)), p(circle(12f, 12f, 2f), red = true), p("M12 6.5a5.5 5.5 0 0 1 5.5 5.5")),
+        // Modo Casa
+        "snow" to listOf(p("M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9"), p("M9.5 4.5L12 6l2.5-1.5M9.5 19.5L12 18l2.5 1.5", red = true)),
+        "bulb" to listOf(p("M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"), p("M10 19h4M10.5 21.5h3", red = true)),
+        "speaker" to listOf(p(rrect(6f, 3f, 12f, 18f, 3f)), p(circle(12f, 14f, 3f), red = true), p("M12 7h.01", width = 2.4f)),
+        "power" to listOf(p("M12 3v8M6.3 7.5a8 8 0 1 0 11.4 0", width = 2f)),
+        "minus" to listOf(p("M5 12h14")),
+        "plus" to listOf(p("M5 12h14M12 5v14")),
+        "chev" to listOf(p("M9 6l6 6-6 6")),
+        "vol" to listOf(p("M4 9v6h4l5 4V5L8 9z"), p("M16 9a4 4 0 0 1 0 6", red = true)),
+        // Gaveta: categoria "Todos"
+        "all" to listOf(
+            p(circle(6f, 6f, 1.6f)), p(circle(12f, 6f, 1.6f)), p(circle(18f, 6f, 1.6f)),
+            p(circle(6f, 12f, 1.6f)), p(circle(12f, 12f, 1.6f), red = true), p(circle(18f, 12f, 1.6f)),
+            p(circle(6f, 18f, 1.6f)), p(circle(12f, 18f, 1.6f)), p(circle(18f, 18f, 1.6f)),
+        ),
     )
 
     private val cache = HashMap<String, Path>()
