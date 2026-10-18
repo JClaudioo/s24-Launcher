@@ -220,6 +220,11 @@ class MainActivity : ComponentActivity() {
         openDrawer = { drawerOpen = true },
         notifications = { SystemActions.expandNotifications(this) },
         openWeather = { Launch.pkg(this, "com.sec.android.daemonapp", "com.google.android.googlequicksearchbox") },
+        casaNight = {
+            window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            casa.send("/scene?name=night")
+            toast("Echo no modo noturno")
+        },
         openCasa = {
             casaOpen = true
             lifecycleScope.launch { casa.refresh(ac = true) }
@@ -240,12 +245,36 @@ class MainActivity : ComponentActivity() {
         musicToggle = { casa.send("/music?cmd=toggle") },
         musicNext = { casa.send("/music?cmd=next") },
         sendToEcho = { sendPhoneMusicToEcho() },
+        acOff = { casa.send("/ac?off=next") },
+        timerStart = { min -> casa.send("/timer?start=$min") },
+        timerAdd1 = { casa.send("/timer?add=1") },
+        timerToggle = { casa.send("/timer?cmd=toggle") },
+        timerCancel = { casa.send("/timer?cmd=cancel") },
+        timerOther = { askTimerMinutes() },
         volume = { pct -> casa.send("/music?vol=$pct") },
         sceneSleep = { casa.send("/scene?name=sleep"); toast("Echo em modo Dormir") },
         sceneOff = { casa.send("/scene?name=off"); toast("Ar desligado e música do Echo pausada") },
     )
 
     /** Digitar o IP do Echo na mão (se a busca automática na rede não achar). */
+    /** "Outro" no timer do Echo: digitar os minutos. */
+    private fun askTimerMinutes() {
+        val field = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            hint = "minutos"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Timer no Echo")
+            .setMessage("Quantos minutos?")
+            .setView(field)
+            .setPositiveButton("Iniciar") { _, _ ->
+                val min = field.text.toString().toIntOrNull()
+                if (min != null && min in 1..1440) casa.send("/timer?start=$min") else toast("Digite de 1 a 1440 minutos")
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
     private fun askEchoAddress() {
         val field = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI

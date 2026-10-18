@@ -35,6 +35,7 @@ private fun p(d: String, red: Boolean = false, fill: Boolean = false, width: Flo
 
 object Glyphs {
     val all: Map<String, List<GlyphPart>> = mapOf(
+        "timer" to listOf(p(circle(12f, 13f, 8f)), p("M12 9v4l2.5 2", red = true), p("M9 2.5h6")),
         "phone" to listOf(
             p("M5 4h3l2 5-2 1.5a11 11 0 0 0 5.5 5.5L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"),
             p("M14.5 3.5a6 6 0 0 1 6 6", red = true),

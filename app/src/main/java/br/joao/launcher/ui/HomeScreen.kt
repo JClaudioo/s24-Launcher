@@ -70,6 +70,8 @@ class HomeActions(
     val notifications: () -> Unit,
     val openWeather: () -> Unit,
     val openCasa: () -> Unit,
+    /** Toque longo no widget Casa: modo noturno do Echo (3.2). */
+    val casaNight: () -> Unit,
 )
 
 private val ptBR = Locale("pt", "BR")
@@ -149,7 +151,7 @@ fun HomeScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Batteries(batteries)
                 Spacer(Modifier.width(18.dp))
-                CasaWidget(casa, actions.openCasa, Modifier.weight(1f))
+                CasaWidget(casa, actions.openCasa, actions.casaNight, Modifier.weight(1f))
             }
             Spacer(Modifier.weight(1f))
             Dock(dock, actions.openDrawer)

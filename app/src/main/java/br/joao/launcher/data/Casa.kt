@@ -34,11 +34,27 @@ data class CasaState(
     val musicTitle: String,
     val musicArtist: String,
     val volume: Int,
+    /** Echo pediu para permitir este celular (3.2): aguardando o toque em "Permitir" no Echo. */
+    val pairing: Boolean = false,
+    /** Hora em que o ar desliga sozinho ("04:00") ou "" (3.2). */
+    val acOffAt: String = "",
+    /** Timer do Echo (3.2): "idle", "running" ou "paused", e o que falta em ms quando foi lido. */
+    val timerState: String = "idle",
+    val timerLeftMs: Long = 0,
+    val timerTotalMs: Long = 0,
+    val readAt: Long = android.os.SystemClock.elapsedRealtime(),
 ) {
+    /** Tempo restante do timer agora (conta o tempo desde a leitura, se estiver rodando). */
+    fun timerLeftNow(): Long {
+        if (timerState != "running") return timerLeftMs
+        return (timerLeftMs - (android.os.SystemClock.elapsedRealtime() - readAt)).coerceAtLeast(0)
+    }
+
     companion object {
         fun from(j: JSONObject): CasaState {
             val ac = j.optJSONObject("ac") ?: JSONObject()
             val m = j.optJSONObject("music") ?: JSONObject()
+            val t = j.optJSONObject("timer") ?: JSONObject()
             return CasaState(
                 acConfigured = ac.optBoolean("configured"),
                 acOn = ac.optBoolean("on"),
@@ -54,6 +70,11 @@ data class CasaState(
                 musicTitle = m.optString("title"),
                 musicArtist = m.optString("artist"),
                 volume = j.optInt("volume", 0),
+                pairing = j.optBoolean("pairing"),
+                acOffAt = ac.optString("offAt"),
+                timerState = t.optString("state", "idle"),
+                timerLeftMs = t.optLong("left"),
+                timerTotalMs = t.optLong("total"),
             )
         }
     }
@@ -108,7 +129,7 @@ class CasaClient(private val context: Context) {
     suspend fun call(path: String): JSONObject? = withContext(Dispatchers.IO) {
         val h = host ?: return@withContext null
         runCatching {
-            val conn = URL("http://$h:$PORT$path").openConnection() as HttpURLConnection
+            val conn = URL("http://$h:$PORT${withDevice(path)}").openConnection() as HttpURLConnection
             conn.connectTimeout = 2000
             conn.readTimeout = 4000
             try {
@@ -128,10 +149,25 @@ class CasaClient(private val context: Context) {
 
     fun encode(s: String): String = URLEncoder.encode(s, "UTF-8")
 
+    /** Código deste celular para a senha do receptor (3.2): criado uma vez e guardado. */
+    private val deviceId: String by lazy {
+        prefs.getString("dev", null) ?: java.util.UUID.randomUUID().toString().replace("-", "").take(16)
+            .also { prefs.edit().putString("dev", it).apply() }
+    }
+
+    private val deviceName: String by lazy {
+        runCatching { android.provider.Settings.Global.getString(context.contentResolver, "device_name") }.getOrNull()
+            ?: android.os.Build.MODEL
+    }
+
+    /** Todo pedido leva o código e o nome do celular (o Echo pergunta na tela na primeira vez). */
+    private fun withDevice(path: String): String =
+        path + (if (path.contains("?")) "&" else "?") + "dev=$deviceId&devname=${encode(deviceName)}"
+
     private suspend fun request(path: String): CasaState? = withContext(Dispatchers.IO) {
         val h = host ?: return@withContext null
         runCatching {
-            val conn = URL("http://$h:$PORT$path").openConnection() as HttpURLConnection
+            val conn = URL("http://$h:$PORT${withDevice(path)}").openConnection() as HttpURLConnection
             conn.connectTimeout = 1500
             conn.readTimeout = 3500
             try {

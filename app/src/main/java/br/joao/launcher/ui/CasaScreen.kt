@@ -23,6 +23,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +58,14 @@ class CasaActions(
     val sendToEcho: () -> Unit,
     /** Volume da música do Echo (0 a 100). */
     val volume: (Int) -> Unit,
+    /** Desligar o ar sozinho: próxima opção (não, 1 h, 2 h, 04:00, 06:00). */
+    val acOff: () -> Unit,
+    /** Timer do Echo (3.2). */
+    val timerStart: (Int) -> Unit,
+    val timerAdd1: () -> Unit,
+    val timerToggle: () -> Unit,
+    val timerCancel: () -> Unit,
+    val timerOther: () -> Unit,
     val sceneSleep: () -> Unit,
     val sceneOff: () -> Unit,
 )
@@ -77,16 +89,22 @@ private fun SectionLabel(glyph: String, text: String, chevron: Boolean = false, 
 
 /** Widget Casa: ao lado das baterias, no mesmo estilo delas. Toque abre o cartão. */
 @Composable
-fun CasaWidget(casa: CasaState?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun CasaWidget(casa: CasaState?, onOpen: () -> Unit, onNight: () -> Unit, modifier: Modifier = Modifier) {
     val home = casa != null
-    Column(modifier.alpha(if (home) 1f else 0.45f).tap("Casa: ar, luz e música", onOpen)) {
+    // Toque abre o cartão; toque longo apaga a tela do Echo (modo noturno, 3.2)
+    Column(
+        modifier
+            .alpha(if (home) 1f else 0.45f)
+            .semantics { contentDescription = "Casa: ar, luz e música. Toque longo: modo noturno do Echo" }
+            .pointerInput(Unit) { detectTapGestures(onTap = { onOpen() }, onLongPress = { onNight() }) },
+    ) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Rule))
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Txt("CASA", TechLabel, family = Fonts.Tech, weight = FontWeight.SemiBold, color = Palette.InkMuted, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
             Box(Modifier.size(6.dp).clip(CircleShape).background(if (home) Palette.Red else Palette.Ink.copy(alpha = 0.35f)))
             Spacer(Modifier.width(5.dp))
-            Txt(if (home) "Echo" else "Fora de casa", 10.5.sp, weight = FontWeight.SemiBold, color = Palette.InkMuted)
+            Txt(if (casa?.pairing == true) "Permitir no Echo" else if (home) "Echo" else "Fora de casa", 10.5.sp, weight = FontWeight.SemiBold, color = Palette.InkMuted)
         }
         Spacer(Modifier.height(12.dp))
         val acText = when {
@@ -177,7 +195,18 @@ fun CasaSheet(casa: CasaState?, phone: NowPlaying?, actions: CasaActions) {
                 }
             }
 
-            if (casa == null) {
+            if (casa != null && casa.pairing) {
+                Spacer(Modifier.height(18.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Rule))
+                Spacer(Modifier.height(14.dp))
+                Txt("Permita este celular no Echo", 16.sp, weight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Txt(
+                    "Apareceu um aviso na tela do Echo: toque em Permitir. Só precisa fazer isso uma vez. " +
+                        "Se o aviso sumiu, feche e abra este cartão de novo.",
+                    12.5.sp, color = Palette.InkMuted,
+                )
+            } else if (casa == null) {
                 Spacer(Modifier.height(18.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Rule))
                 Spacer(Modifier.height(14.dp))
@@ -192,6 +221,7 @@ fun CasaSheet(casa: CasaState?, phone: NowPlaying?, actions: CasaActions) {
                 AcSection(casa, actions)
                 LightSection()
                 MusicSection(casa, phone, actions)
+                TimerSection(casa, actions)
             }
 
             Spacer(Modifier.height(18.dp))
@@ -247,9 +277,12 @@ private fun AcSection(casa: CasaState, actions: CasaActions) {
     }
     Spacer(Modifier.height(4.dp))
     Row(Modifier.fillMaxWidth()) {
-        TabOption("Modo · ${casa.acModeLabel}", active = false, dim = false, modifier = Modifier.weight(1f), onClick = actions.acMode)
+        TabOption(casa.acModeLabel, active = false, dim = false, modifier = Modifier.weight(1f), onClick = actions.acMode)
         TabOption("Dormir", active = casa.acSleep, modifier = Modifier.weight(1f), onClick = actions.acSleep)
         TabOption("Turbo", active = casa.acTurbo, modifier = Modifier.weight(1f), onClick = actions.acTurbo)
+        // Desligar sozinho (3.2): cada toque troca a opção
+        val off = casa.acOn && casa.acOffAt.isNotBlank()
+        TabOption(if (off) "Até ${casa.acOffAt}" else "Desligar", active = off, modifier = Modifier.weight(1f), onClick = actions.acOff)
     }
 }
 
@@ -332,6 +365,76 @@ private fun PhoneStrip(phone: NowPlaying, onSend: () -> Unit) {
             Txt("Echo", 13.sp, weight = FontWeight.ExtraBold, color = Color(0xFF0B0C0E))
         }
     }
+}
+
+@Composable
+private fun TimerSection(casa: CasaState, actions: CasaActions) {
+    Spacer(Modifier.height(12.dp))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Rule))
+    Spacer(Modifier.height(12.dp))
+    SectionLabel("timer", "TIMER NO ECHO")
+    Spacer(Modifier.height(10.dp))
+    if (casa.timerState == "idle") {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(5, 10, 15).forEach { min ->
+                ChipButton("$min min", Modifier.weight(1f)) { actions.timerStart(min) }
+            }
+            ChipButton("Outro", Modifier.weight(1f), actions.timerOther)
+        }
+        return
+    }
+    // Rodando ou pausado: conta sozinho a cada segundo, entre as leituras do Echo
+    var now by remember { mutableLongStateOf(casa.timerLeftNow()) }
+    LaunchedEffect(casa) {
+        while (true) {
+            now = casa.timerLeftNow()
+            kotlinx.coroutines.delay(500)
+        }
+    }
+    val paused = casa.timerState == "paused"
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Txt(
+                formatLeft(now) + if (paused) " · pausado" else "", 34.sp, family = Fonts.Display, weight = FontWeight.Black,
+                lineHeight = 34.sp, color = if (paused) Palette.Ink.copy(alpha = 0.55f) else Palette.Ink, maxLines = 1,
+            )
+            Spacer(Modifier.height(6.dp))
+            val frac = if (casa.timerTotalMs > 0) (now.toFloat() / casa.timerTotalMs).coerceIn(0f, 1f) else 0f
+            Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0x33F4F6F8))) {
+                Box(Modifier.fillMaxWidth(frac).height(3.dp).background(Palette.Red))
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Box(
+            Modifier.size(48.dp).clip(CircleShape).border(1.5.dp, Palette.Ink.copy(alpha = 0.5f), CircleShape).tap("Mais 1 minuto", actions.timerAdd1),
+            contentAlignment = Alignment.Center,
+        ) { Txt("+1", 12.5.sp, weight = FontWeight.ExtraBold) }
+        Spacer(Modifier.width(10.dp))
+        Box(
+            Modifier.size(48.dp).clip(CircleShape).border(1.5.dp, Palette.Ink, CircleShape).tap("Pausar ou continuar o timer", actions.timerToggle),
+            contentAlignment = Alignment.Center,
+        ) { Glyph(if (paused) "play" else "pause", 20.dp) }
+        Spacer(Modifier.width(10.dp))
+        RoundOutline("close", "Cancelar o timer", actions.timerCancel)
+    }
+}
+
+@Composable
+private fun ChipButton(text: String, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.height(44.dp).clip(RoundedCornerShape(22.dp))
+            .border(1.5.dp, Palette.Ink.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+            .tap(text, onClick),
+        contentAlignment = Alignment.Center,
+    ) { Txt(text, 13.5.sp, weight = FontWeight.Bold) }
+}
+
+private fun formatLeft(ms: Long): String {
+    val s = (ms + 999) / 1000
+    val h = s / 3600
+    val m = (s % 3600) / 60
+    val sec = s % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
 }
 
 /** Barra fina de volume: tocar ou arrastar muda o valor (envia ao soltar). */
