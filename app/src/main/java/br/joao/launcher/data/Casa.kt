@@ -36,6 +36,8 @@ data class CasaState(
     val volume: Int,
     /** Echo pediu para permitir este celular (3.2): aguardando o toque em "Permitir" no Echo. */
     val pairing: Boolean = false,
+    /** Tela do Echo apagada (modo noturno). */
+    val night: Boolean = false,
     /** Hora em que o ar desliga sozinho ("04:00") ou "" (3.2). */
     val acOffAt: String = "",
     /** Timer do Echo (3.2): "idle", "running" ou "paused", e o que falta em ms quando foi lido. */
@@ -71,6 +73,7 @@ data class CasaState(
                 musicArtist = m.optString("artist"),
                 volume = j.optInt("volume", 0),
                 pairing = j.optBoolean("pairing"),
+                night = j.optBoolean("night"),
                 acOffAt = ac.optString("offAt"),
                 timerState = t.optString("state", "idle"),
                 timerLeftMs = t.optLong("left"),
@@ -139,6 +142,9 @@ class CasaClient(private val context: Context) {
             }
         }.getOrNull()
     }
+
+    /** Envia um comando e devolve o novo estado (null se o Echo não respondeu). */
+    suspend fun sendNow(path: String): CasaState? = request(path)?.also { _state.value = it }
 
     /** Envia um comando (ex.: "/ac?power=toggle") e já atualiza o estado com a resposta. */
     fun send(path: String) {

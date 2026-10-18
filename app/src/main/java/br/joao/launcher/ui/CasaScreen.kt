@@ -95,7 +95,7 @@ fun CasaWidget(casa: CasaState?, onOpen: () -> Unit, onNight: () -> Unit, modifi
     Column(
         modifier
             .alpha(if (home) 1f else 0.45f)
-            .semantics { contentDescription = "Casa: ar, luz e música. Toque longo: modo noturno do Echo" }
+            .semantics { contentDescription = "Casa: ar, luz e música. Toque longo: apaga ou acende a tela do Echo" }
             .pointerInput(Unit) { detectTapGestures(onTap = { onOpen() }, onLongPress = { onNight() }) },
     ) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Rule))
@@ -104,7 +104,7 @@ fun CasaWidget(casa: CasaState?, onOpen: () -> Unit, onNight: () -> Unit, modifi
             Txt("CASA", TechLabel, family = Fonts.Tech, weight = FontWeight.SemiBold, color = Palette.InkMuted, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
             Box(Modifier.size(6.dp).clip(CircleShape).background(if (home) Palette.Red else Palette.Ink.copy(alpha = 0.35f)))
             Spacer(Modifier.width(5.dp))
-            Txt(if (casa?.pairing == true) "Permitir no Echo" else if (home) "Echo" else "Fora de casa", 10.5.sp, weight = FontWeight.SemiBold, color = Palette.InkMuted)
+            Txt(if (casa?.pairing == true) "Permitir no Echo" else if (casa?.night == true) "Echo apagado" else if (home) "Echo" else "Fora de casa", 10.5.sp, weight = FontWeight.SemiBold, color = Palette.InkMuted)
         }
         Spacer(Modifier.height(12.dp))
         val acText = when {

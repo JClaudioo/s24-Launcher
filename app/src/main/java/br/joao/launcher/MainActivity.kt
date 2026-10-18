@@ -222,8 +222,18 @@ class MainActivity : ComponentActivity() {
         openWeather = { Launch.pkg(this, "com.sec.android.daemonapp", "com.google.android.googlequicksearchbox") },
         casaNight = {
             window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-            casa.send("/scene?name=night")
-            toast("Echo no modo noturno")
+            // Apaga se a tela do Echo está acesa; acende se está apagada
+            lifecycleScope.launch {
+                val st = casa.sendNow("/scene?name=night_toggle")
+                toast(
+                    when {
+                        st == null -> "O Echo não respondeu"
+                        st.pairing -> "Permita este celular na tela do Echo"
+                        st.night -> "Echo no modo noturno"
+                        else -> "Echo acordado"
+                    },
+                )
+            }
         },
         openCasa = {
             casaOpen = true
