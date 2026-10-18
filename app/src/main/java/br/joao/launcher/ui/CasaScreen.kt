@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.joao.launcher.data.CasaState
+import br.joao.launcher.media.NowPlaying
 
 class CasaActions(
     val close: () -> Unit,
@@ -49,6 +50,8 @@ class CasaActions(
     val musicPrev: () -> Unit,
     val musicToggle: () -> Unit,
     val musicNext: () -> Unit,
+    /** Pausa a música do celular e continua no Echo, do mesmo ponto. */
+    val sendToEcho: () -> Unit,
     /** Volume da música do Echo (0 a 100). */
     val volume: (Int) -> Unit,
     val sceneSleep: () -> Unit,
@@ -126,7 +129,7 @@ private fun WidgetRow(
 // ------------------------------------------------------------------ cartão Casa
 
 @Composable
-fun CasaSheet(casa: CasaState?, actions: CasaActions) {
+fun CasaSheet(casa: CasaState?, phone: NowPlaying?, actions: CasaActions) {
     Box(
         Modifier
             .fillMaxSize()
@@ -188,7 +191,7 @@ fun CasaSheet(casa: CasaState?, actions: CasaActions) {
             } else {
                 AcSection(casa, actions)
                 LightSection()
-                MusicSection(casa, actions)
+                MusicSection(casa, phone, actions)
             }
 
             Spacer(Modifier.height(18.dp))
@@ -262,9 +265,14 @@ private fun LightSection() {
 }
 
 @Composable
-private fun MusicSection(casa: CasaState, actions: CasaActions) {
+private fun MusicSection(casa: CasaState, phone: NowPlaying?, actions: CasaActions) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Rule))
     Spacer(Modifier.height(12.dp))
+    // Celular tocando: faixa com o botão que passa a música para o Echo
+    if (phone != null && phone.playing && phone.title.isNotBlank()) {
+        PhoneStrip(phone, actions.sendToEcho)
+        Spacer(Modifier.height(12.dp))
+    }
     SectionLabel("speaker", "MÚSICA NO ECHO")
     Spacer(Modifier.height(12.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -287,6 +295,42 @@ private fun MusicSection(casa: CasaState, actions: CasaActions) {
         VolumeBar(casa.volume, actions.volume, Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
         Txt("Echo ${casa.volume}%", 11.sp, color = Palette.InkMuted, modifier = Modifier.width(64.dp))
+    }
+}
+
+@Composable
+private fun PhoneStrip(phone: NowPlaying, onSend: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Palette.Ink.copy(alpha = 0.06f))
+            .border(1.dp, Palette.Ink.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+            .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Glyph("phone", 20.dp, tint = Palette.InkSoft)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Txt("TOCANDO NO CELULAR", 10.5.sp, weight = FontWeight.SemiBold, color = Palette.InkMuted, letterSpacing = 1.sp)
+            Spacer(Modifier.height(1.dp))
+            val name = listOf(phone.title, phone.artist).filter { it.isNotBlank() }.joinToString(" · ")
+            Txt(name, 14.sp, weight = FontWeight.Bold, maxLines = 1)
+        }
+        Spacer(Modifier.width(12.dp))
+        Row(
+            Modifier
+                .height(44.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Palette.Red)
+                .tap("Passar a música do celular para o Echo", onSend)
+                .padding(start = 12.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Glyph("send", 18.dp, tint = Color(0xFF0B0C0E), accent = Color(0xFF0B0C0E))
+            Spacer(Modifier.width(6.dp))
+            Txt("Echo", 13.sp, weight = FontWeight.ExtraBold, color = Color(0xFF0B0C0E))
+        }
     }
 }
 

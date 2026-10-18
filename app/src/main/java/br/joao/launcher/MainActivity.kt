@@ -43,6 +43,7 @@ import br.joao.launcher.data.SystemActions
 import br.joao.launcher.data.WeatherRepository
 import br.joao.launcher.data.WeatherState
 import br.joao.launcher.media.MediaMonitor
+import br.joao.launcher.share.EchoSend
 import br.joao.launcher.ui.CasaActions
 import br.joao.launcher.ui.CasaSheet
 import br.joao.launcher.ui.DockItem
@@ -139,7 +140,7 @@ class MainActivity : ComponentActivity() {
                     enter = slideInVertically(tween(260)) { it / 3 } + fadeIn(tween(200)),
                     exit = slideOutVertically(tween(220)) { it / 3 } + fadeOut(tween(180)),
                 ) {
-                    CasaSheet(casaState, casaActions())
+                    CasaSheet(casaState, playing, casaActions())
                 }
             }
         }
@@ -238,6 +239,7 @@ class MainActivity : ComponentActivity() {
         musicPrev = { casa.send("/music?cmd=prev") },
         musicToggle = { casa.send("/music?cmd=toggle") },
         musicNext = { casa.send("/music?cmd=next") },
+        sendToEcho = { sendPhoneMusicToEcho() },
         volume = { pct -> casa.send("/music?vol=$pct") },
         sceneSleep = { casa.send("/scene?name=sleep"); toast("Echo em modo Dormir") },
         sceneOff = { casa.send("/scene?name=off"); toast("Ar desligado e música do Echo pausada") },
@@ -297,6 +299,24 @@ class MainActivity : ComponentActivity() {
     private fun grantMediaAccess() {
         toast("Ative \"Launcher S24 – música\" na lista")
         SystemActions.notificationAccessSettings(this)
+    }
+
+    /**
+     * Passa a música do celular para o Echo: manda título, artista, álbum, o código (se o app informar)
+     * e o ponto em que estava; quando o Echo aceita, pausa no celular. Depois disso ela fica só no Echo.
+     */
+    private fun sendPhoneMusicToEcho() {
+        val np = media.state.value ?: return
+        val id = np.mediaId.trim().takeIf { Regex("[A-Za-z0-9_-]{11}").matches(it) }
+        val path = buildString {
+            append("/music?play_song=1")
+            if (id != null) append("&id=").append(casa.encode(id))
+            append("&title=").append(casa.encode(np.title))
+            append("&artist=").append(casa.encode(np.artist))
+            append("&album=").append(casa.encode(np.album))
+            append("&pos=").append(np.positionNow())
+        }
+        EchoSend.send(applicationContext, path, "Passando para o Echo…") { media.pause() }
     }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()

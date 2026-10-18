@@ -173,6 +173,8 @@ object Glyphs {
         "minus" to listOf(p("M5 12h14")),
         "plus" to listOf(p("M5 12h14M12 5v14")),
         "chev" to listOf(p("M9 6l6 6-6 6")),
+        "phone" to listOf(p(rrect(7f, 3f, 10f, 18f, 2.5f)), p("M11 18h2")),
+        "send" to listOf(p("M4 12h12", width = 2f), p("M12 7l5 5-5 5", red = true, width = 2f), p("M20 5v14", width = 2f)),
         "vol" to listOf(p("M4 9v6h4l5 4V5L8 9z"), p("M16 9a4 4 0 0 1 0 6", red = true)),
         // Gaveta: categoria "Todos"
         "all" to listOf(

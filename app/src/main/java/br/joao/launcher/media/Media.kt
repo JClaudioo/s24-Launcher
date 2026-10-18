@@ -19,6 +19,10 @@ data class NowPlaying(
     val title: String,
     val artist: String,
     val app: String,
+    /** Álbum e código da música no app (no YouTube Music pode ser o código do vídeo). */
+    val album: String,
+    val mediaId: String,
+    val packageName: String,
     val playing: Boolean,
     val durationMs: Long,
     private val positionMs: Long,
@@ -102,6 +106,9 @@ class MediaMonitor(private val context: Context) {
             artist = md.getString(MediaMetadata.METADATA_KEY_ARTIST)
                 ?: md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: "",
             app = appLabel,
+            album = md.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: "",
+            mediaId = md.getString(MediaMetadata.METADATA_KEY_MEDIA_ID) ?: "",
+            packageName = c.packageName,
             playing = ps?.state == PlaybackState.STATE_PLAYING,
             durationMs = md.getLong(MediaMetadata.METADATA_KEY_DURATION),
             positionMs = ps?.position ?: 0,
@@ -122,6 +129,8 @@ class MediaMonitor(private val context: Context) {
         if (c.playbackState?.state == PlaybackState.STATE_PLAYING) c.transportControls.pause()
         else c.transportControls.play()
     }
+
+    fun pause() = controller?.transportControls?.pause()
 
     fun next() = controller?.transportControls?.skipToNext()
     fun previous() = controller?.transportControls?.skipToPrevious()
