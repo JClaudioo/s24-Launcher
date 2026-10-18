@@ -37,18 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.joao.launcher.data.CasaState
-import br.joao.launcher.media.NowPlaying
-
-/** Onde a música está: no Echo ou no celular. */
-enum class MusicPlace { ECHO, PHONE }
-
-/** Decide onde a música "está": prefere a que está tocando; parada, fica com o Echo se ele tiver algo. */
-fun musicPlace(casa: CasaState?, phone: NowPlaying?): MusicPlace = when {
-    casa?.musicPlaying == true -> MusicPlace.ECHO
-    phone?.playing == true -> MusicPlace.PHONE
-    casa?.musicActive == true -> MusicPlace.ECHO
-    else -> MusicPlace.PHONE
-}
 
 class CasaActions(
     val close: () -> Unit,
@@ -61,10 +49,8 @@ class CasaActions(
     val musicPrev: () -> Unit,
     val musicToggle: () -> Unit,
     val musicNext: () -> Unit,
-    val playOnEcho: () -> Unit,
-    val playOnPhone: () -> Unit,
+    /** Volume da música do Echo (0 a 100). */
     val volume: (Int) -> Unit,
-    val openMusicApp: () -> Unit,
     val sceneSleep: () -> Unit,
     val sceneOff: () -> Unit,
 )
@@ -88,7 +74,7 @@ private fun SectionLabel(glyph: String, text: String, chevron: Boolean = false, 
 
 /** Widget Casa: ao lado das baterias, no mesmo estilo delas. Toque abre o cartão. */
 @Composable
-fun CasaWidget(casa: CasaState?, phone: NowPlaying?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun CasaWidget(casa: CasaState?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val home = casa != null
     Column(modifier.alpha(if (home) 1f else 0.45f).tap("Casa: ar, luz e música", onOpen)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Rule))
@@ -110,14 +96,9 @@ fun CasaWidget(casa: CasaState?, phone: NowPlaying?, onOpen: () -> Unit, modifie
         Spacer(Modifier.height(12.dp))
         WidgetRow("bulb", "Luz", "em breve", modifier = Modifier.alpha(0.55f))
         Spacer(Modifier.height(12.dp))
-        val place = musicPlace(casa, phone)
-        val playing = if (place == MusicPlace.ECHO) casa?.musicPlaying == true else phone?.playing == true
-        val musicText = when {
-            !playing -> "parada"
-            place == MusicPlace.ECHO -> "no Echo"
-            else -> "no celular"
-        }
-        WidgetRow("speaker", "Música", musicText, valueColor = if (playing && place == MusicPlace.ECHO) Palette.Red else Palette.Ink)
+        // Só a música do Echo; a do celular fica no player da tela inicial
+        val playing = casa?.musicPlaying == true
+        WidgetRow("speaker", "Música", if (playing) "tocando" else "parada", valueColor = if (playing) Palette.Red else Palette.InkMuted)
     }
 }
 
@@ -145,7 +126,7 @@ private fun WidgetRow(
 // ------------------------------------------------------------------ cartão Casa
 
 @Composable
-fun CasaSheet(casa: CasaState?, phone: NowPlaying?, phoneVolume: Int, actions: CasaActions) {
+fun CasaSheet(casa: CasaState?, actions: CasaActions) {
     Box(
         Modifier
             .fillMaxSize()
@@ -207,7 +188,7 @@ fun CasaSheet(casa: CasaState?, phone: NowPlaying?, phoneVolume: Int, actions: C
             } else {
                 AcSection(casa, actions)
                 LightSection()
-                MusicSection(casa, phone, phoneVolume, actions)
+                MusicSection(casa, actions)
             }
 
             Spacer(Modifier.height(18.dp))
@@ -281,44 +262,31 @@ private fun LightSection() {
 }
 
 @Composable
-private fun MusicSection(casa: CasaState, phone: NowPlaying?, phoneVolume: Int, actions: CasaActions) {
-    val place = musicPlace(casa, phone)
-    val onEcho = place == MusicPlace.ECHO
-    val title = if (onEcho) casa.musicTitle else phone?.title.orEmpty()
-    val artist = if (onEcho) casa.musicArtist else phone?.artist.orEmpty()
-    val playing = if (onEcho) casa.musicPlaying else phone?.playing == true
-
+private fun MusicSection(casa: CasaState, actions: CasaActions) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Rule))
     Spacer(Modifier.height(12.dp))
-    SectionLabel("speaker", "MÚSICA", chevron = true, modifier = Modifier.tap("Abrir o app de música", actions.openMusicApp))
+    SectionLabel("speaker", "MÚSICA NO ECHO")
     Spacer(Modifier.height(12.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Txt(title.ifBlank { "Nada tocando" }, 16.sp, weight = FontWeight.Bold, maxLines = 1)
+            Txt(if (casa.musicActive) casa.musicTitle.ifBlank { "Sem título" } else "Nada tocando no Echo", 16.sp, weight = FontWeight.Bold, maxLines = 1)
             Spacer(Modifier.height(2.dp))
-            Txt(artist, 12.5.sp, color = Palette.InkSoft, maxLines = 1)
+            Txt(casa.musicArtist, 12.5.sp, color = Palette.InkSoft, maxLines = 1)
         }
         Box(Modifier.size(40.dp, 44.dp).tap("Anterior", actions.musicPrev), contentAlignment = Alignment.Center) { Glyph("prev", 20.dp) }
         Box(
             Modifier.size(52.dp).clip(CircleShape).border(1.5.dp, Palette.Ink, CircleShape).tap("Tocar ou pausar", actions.musicToggle),
             contentAlignment = Alignment.Center,
-        ) { Glyph(if (playing) "pause" else "play", 22.dp) }
+        ) { Glyph(if (casa.musicPlaying) "pause" else "play", 22.dp) }
         Box(Modifier.size(40.dp, 44.dp).tap("Próxima", actions.musicNext), contentAlignment = Alignment.Center) { Glyph("next", 20.dp) }
     }
-    Spacer(Modifier.height(4.dp))
-    // Onde tocar: barrinha vermelha embaixo da escolhida, como as abas da gaveta
-    Row(Modifier.fillMaxWidth()) {
-        TabOption("Echo Show", active = onEcho, modifier = Modifier.weight(1f), big = true) { if (!onEcho) actions.playOnEcho() }
-        TabOption("Este celular", active = !onEcho, modifier = Modifier.weight(1f), big = true) { if (onEcho) actions.playOnPhone() }
-    }
-    Spacer(Modifier.height(4.dp))
-    val volume = if (onEcho) casa.volume else phoneVolume
+    Spacer(Modifier.height(10.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Glyph("vol", 18.dp)
         Spacer(Modifier.width(10.dp))
-        VolumeBar(volume, actions.volume, Modifier.weight(1f))
+        VolumeBar(casa.volume, actions.volume, Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
-        Txt("${if (onEcho) "Echo" else "Celular"} $volume%", 11.sp, color = Palette.InkMuted, modifier = Modifier.width(76.dp))
+        Txt("Echo ${casa.volume}%", 11.sp, color = Palette.InkMuted, modifier = Modifier.width(64.dp))
     }
 }
 

@@ -149,7 +149,7 @@ fun HomeScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Batteries(batteries)
                 Spacer(Modifier.width(18.dp))
-                CasaWidget(casa, music, actions.openCasa, Modifier.weight(1f))
+                CasaWidget(casa, actions.openCasa, Modifier.weight(1f))
             }
             Spacer(Modifier.weight(1f))
             Dock(dock, actions.openDrawer)
