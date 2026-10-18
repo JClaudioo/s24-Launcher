@@ -41,6 +41,23 @@
             </intent-filter>
         </activity>
 
+        <!-- Tocar no Echo: aparece no menu de compartilhar do YouTube Music -->
+        <activity
+            android:name=".share.PlayOnEchoActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:icon="@drawable/ic_echo"
+            android:label="@string/play_on_echo"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".widget.LockWidget"
             android:exported="true"

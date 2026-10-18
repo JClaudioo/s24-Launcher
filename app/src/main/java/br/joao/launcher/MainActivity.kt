@@ -221,7 +221,7 @@ class MainActivity : ComponentActivity() {
         openWeather = { Launch.pkg(this, "com.sec.android.daemonapp", "com.google.android.googlequicksearchbox") },
         openCasa = {
             casaOpen = true
-            lifecycleScope.launch { casa.refresh() }
+            lifecycleScope.launch { casa.refresh(ac = true) }
         },
     )
 

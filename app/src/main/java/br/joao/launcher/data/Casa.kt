@@ -99,8 +99,24 @@ class CasaClient(private val context: Context) {
         discovery = null
     }
 
-    suspend fun refresh() {
-        _state.value = request("/status")
+    /** Lê o estado do Echo. Com [ac] = true, pede também para o Echo consultar o ar na hora. */
+    suspend fun refresh(ac: Boolean = false) {
+        _state.value = request(if (ac) "/status?refresh=1" else "/status")
+    }
+
+    /** Resposta crua do Echo (para o "Tocar no Echo" acompanhar o pedido). */
+    suspend fun call(path: String): JSONObject? = withContext(Dispatchers.IO) {
+        val h = host ?: return@withContext null
+        runCatching {
+            val conn = URL("http://$h:$PORT$path").openConnection() as HttpURLConnection
+            conn.connectTimeout = 2000
+            conn.readTimeout = 4000
+            try {
+                JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrNull()
     }
 
     /** Envia um comando (ex.: "/ac?power=toggle") e já atualiza o estado com a resposta. */
