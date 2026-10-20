@@ -20,7 +20,8 @@ data class TvState(
     /** Entrada HDMI na tela (1 Switch, 2 PS5, 3 TV box) ou 0 = app da própria TV. */
     val lgInput: Int = 0,
     val lgInputName: String = "",
-    val lgGame: Boolean = false,
+    /** Pediu para ligar e a TV ainda não respondeu. */
+    val lgStarting: Boolean = false,
     val box: AndroidTvRemote.Status = AndroidTvRemote.Status.OFF,
     val boxError: String? = null,
     val boxOn: Boolean = true,
@@ -45,14 +46,14 @@ class TvHub(context: Context) {
     private fun publish() {
         val at = sleepAt(app)
         _state.value = TvState(
-            lgOn = lg.connected,
+            lgOn = lg.isOn,
             lgWaitingPermission = lg.waitingPermission,
             lgError = lg.error,
             lgVolume = lg.volume,
             lgMuted = lg.muted,
             lgInput = lg.inputNumber(),
             lgInputName = lg.inputName(),
-            lgGame = lg.pictureMode == "game",
+            lgStarting = lg.starting,
             box = box.status,
             boxError = box.error,
             boxOn = box.powered,
@@ -80,7 +81,7 @@ class TvHub(context: Context) {
     fun submitBoxCode(code: String, result: (Boolean) -> Unit) = box.submitCode(code) { ok -> main.post { result(ok) } }
 
     fun lgPower() {
-        if (lg.connected) lg.turnOff() else lg.wake()
+        if (lg.isOn) lg.turnOff() else lg.wake()
     }
 
     // ------------------------------------------------------------------ desligar em…

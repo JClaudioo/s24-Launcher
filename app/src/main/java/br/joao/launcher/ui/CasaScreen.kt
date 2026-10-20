@@ -354,7 +354,7 @@ private fun ColumnScope.Hub(casa: CasaState?, phone: NowPlaying?, actions: CasaA
 private fun TvTile(tv: TvState, tvActions: TvActions, modifier: Modifier, onOpen: () -> Unit) {
     Tile(
         "tv", "TV", modifier,
-        big = if (tv.lgOn) "Ligada" else "Desligada",
+        big = if (tv.lgOn) "Ligada" else if (tv.lgStarting) "Ligando…" else "Desligada",
         sub = when {
             tv.lgWaitingPermission -> "Aceite o aviso na TV"
             tv.lgOn -> tv.lgInputName.ifBlank { "TV LG" }

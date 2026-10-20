@@ -295,13 +295,10 @@ class MainActivity : ComponentActivity() {
         lgVolDown = { tv.lg.volumeDown() },
         lgMute = { tv.lg.setMute(!tv.state.value.lgMuted) },
         lgInput = { tv.lg.input(it) },
-        lgGame = {
-            val on = !tv.state.value.lgGame
-            tv.lg.setGameMode(on) { ok -> if (!ok) runOnUiThread { toast("A TV não aceitou trocar o modo de imagem pelo celular") } }
-        },
         lgKeyboard = { askText("Escrever na TV LG") { text, enter -> tv.lg.typeText(text, enter) } },
         boxKey = { tv.box.key(it) },
         boxApp = { tv.box.launch(it) },
+        boxAllApps = { tv.box.allApps() },
         boxPair = { pairBox() },
         boxKeyboard = {
             askText("Escrever na TV box") { text, enter ->

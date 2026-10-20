@@ -51,11 +51,11 @@ class TvActions(
     val lgVolDown: () -> Unit,
     val lgMute: () -> Unit,
     val lgInput: (Int) -> Unit,
-    val lgGame: () -> Unit,
     val lgKeyboard: () -> Unit,
     /** Teclas da TV box (códigos do Android). */
     val boxKey: (Int) -> Unit,
     val boxApp: (String) -> Unit,
+    val boxAllApps: () -> Unit,
     val boxPair: () -> Unit,
     val boxKeyboard: () -> Unit,
     /** Desligar a TV em X minutos (0 = cancela). */
@@ -114,6 +114,7 @@ fun ColumnScope.TvPage(tv: TvState, a: TvActions, onBack: () -> Unit) {
         when {
             tv.lgWaitingPermission -> "Aceite o aviso na tela da TV"
             tv.lgOn -> "Ligada · " + tv.lgInputName.ifBlank { "TV LG" }
+            tv.lgStarting -> "Ligando…"
             else -> "Desligada"
         }
     }
@@ -240,15 +241,16 @@ fun ColumnScope.TvPage(tv: TvState, a: TvActions, onBack: () -> Unit) {
         TouchPad(Modifier.alpha(dim), ::press)
     }
 
-    // Voltar, Início, Menu
+    // Voltar, Início e (só na LG) Menu: a TV box ignora a tecla Menu
     Spacer(Modifier.height(14.dp))
-    Row(Modifier.fillMaxWidth().alpha(dim)) {
-        listOf(Triple("back", "Voltar", 0), Triple("home", "Início", 1), Triple("menu", "Menu", 2)).forEach { (g, label, i) ->
+    val navKeys = listOf(Triple("back", "Voltar", 0), Triple("home", "Início", 1), Triple("menu", "Menu", 2)).filter { !isBox || it.third != 2 }
+    Row(Modifier.fillMaxWidth().padding(horizontal = if (isBox) 40.dp else 0.dp).alpha(dim)) {
+        navKeys.forEach { (g, label, i) ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
                     Modifier.size(52.dp).clip(CircleShape).border(1.5.dp, Palette.Ink.copy(alpha = 0.3f), CircleShape).tap(label) {
                         if (isBox) {
-                            a.boxKey(listOf(AndroidTvRemote.KEY_BACK, AndroidTvRemote.KEY_HOME, AndroidTvRemote.KEY_MENU)[i])
+                            a.boxKey(if (i == 0) AndroidTvRemote.KEY_BACK else AndroidTvRemote.KEY_HOME)
                         } else {
                             a.lgButton(listOf("BACK", "HOME", "MENU")[i])
                         }
@@ -262,7 +264,7 @@ fun ColumnScope.TvPage(tv: TvState, a: TvActions, onBack: () -> Unit) {
         }
     }
 
-    // Volume, mudo e (TV box) mídia ou (LG) modo jogo
+    // Volume e mudo; na TV box também os botões de mídia
     Spacer(Modifier.height(14.dp))
     val vol = if (isBox) tv.boxVolume else tv.lgVolume
     val muted = if (isBox) tv.boxMuted else tv.lgMuted
@@ -310,22 +312,6 @@ fun ColumnScope.TvPage(tv: TvState, a: TvActions, onBack: () -> Unit) {
                     Box(Modifier.size(42.dp, 50.dp).tap(label) { a.boxKey(key); sent(label) }, contentAlignment = Alignment.Center) { Glyph(g, 21.dp) }
                 }
             }
-        } else {
-            Row(
-                Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(27.dp))
-                    .then(if (tv.lgGame) Modifier.background(Palette.Red) else Modifier.border(1.5.dp, Palette.Ink.copy(alpha = 0.3f), RoundedCornerShape(27.dp)))
-                    .tap("Modo jogo") { a.lgGame(); sent(if (tv.lgGame) "Modo jogo desligado" else "Modo jogo ligado") },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val fg = if (tv.lgGame) Palette.Night else Palette.Ink
-                Glyph("game", 20.dp, tint = fg, accent = if (tv.lgGame) Palette.Night else Palette.Red)
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Txt("MODO JOGO", 10.sp, family = Fonts.Tech, weight = FontWeight.SemiBold, letterSpacing = 1.5.sp, color = fg)
-                    Txt(if (tv.lgGame) "Ligado" else "Desligado", 12.5.sp, weight = FontWeight.Bold, color = fg)
-                }
-            }
         }
     }
 
@@ -338,7 +324,7 @@ fun ColumnScope.TvPage(tv: TvState, a: TvActions, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).alpha(dim), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (isBox) {
             BoxApps.forEach { (label, pkg) -> StripChip(label, null, false) { a.boxApp(pkg); sent("Abrir $label") } }
-            StripChip("Todos os apps", null, false) { a.boxKey(AndroidTvRemote.KEY_ALL_APPS); sent("Todos os apps") }
+            StripChip("Todos os apps", null, false) { a.boxAllApps(); sent("Todos os apps") }
         } else {
             LgInputs.forEach { (label, n, port) ->
                 StripChip(label, port, tv.lgInput == n) { a.lgInput(n); sent("Entrada: $label") }

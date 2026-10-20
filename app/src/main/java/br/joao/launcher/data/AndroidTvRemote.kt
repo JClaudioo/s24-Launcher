@@ -330,11 +330,17 @@ class AndroidTvRemote(
         send { msg(10) { int(1, code.toLong()); int(2, 3) } }
     }
 
-    /** Abre um app pelo nome do pacote. */
-    fun launch(pkg: String) {
+    /** Abre um link na TV box (o launcher dela atende tvlauncher://abrir?app=PACOTE e tvlauncher://apps). */
+    fun openLink(url: String) {
         if (status != Status.READY) connect()
-        send { msg(90) { str(1, "market://launch?id=$pkg") } }
+        send { msg(90) { str(1, url) } }
     }
+
+    /** Abre um app pelo nome do pacote (quem abre é o launcher da TV box, 1.2 ou mais novo). */
+    fun launch(pkg: String) = openLink("tvlauncher://abrir?app=$pkg")
+
+    /** Lista de todos os apps do launcher da TV box. */
+    fun allApps() = openLink("tvlauncher://apps")
 
     /** Escreve no campo de texto aberto na TV box (troca o que estiver escrito). */
     fun typeText(text: String) {

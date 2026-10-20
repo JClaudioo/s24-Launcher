@@ -6,8 +6,8 @@ Launcher pessoal para o Galaxy S24+ (One UI 9): relógio e clima no topo, player
 
 - No painel Casa, o bloco **TV** mostra se a TV LG está ligada e em qual entrada; o botão liga/desliga. Tocar no bloco abre o **controle remoto**
 - Funciona direto do celular pelo Wi-Fi de casa (não passa pelo Echo), mesmo com o Echo desligado
-- **TV LG** (192.168.31.77): setas/OK, voltar, início, menu, volume e mudo, entradas (HDMI 1 Switch, HDMI 2 PS5, HDMI 3 TV box), modo jogo e teclado. Na primeira vez a TV pede para **aceitar** o celular. Ligar a TV desligada usa o "Ligar via Wi-Fi" da TV
-- **TV box** (Mi Box, 192.168.31.94): setas/OK, voltar, início, menu, volume, mídia (−10 s, tocar/pausar, +10 s), abrir YouTube, Netflix, Disney+, Globoplay e Stremio, e teclado. Na primeira vez toque em **Parear** e digite o código que aparece na TV
+- **TV LG** (192.168.31.77): setas/OK, voltar, início, menu, volume e mudo, entradas (HDMI 1 Switch, HDMI 2 PS5, HDMI 3 TV box) e teclado. O painel mostra desligada na hora e acompanha o estado de energia da TV. Na primeira vez a TV pede para **aceitar** o celular. Ligar a TV desligada usa o "Ligar via Wi-Fi" da TV
+- **TV box** (Mi Box, 192.168.31.94): setas/OK, voltar, início, volume, mídia (−10 s, tocar/pausar, +10 s), abrir YouTube, Netflix, Disney+, Globoplay e Stremio e Todos os apps (precisa do launcher da TV box 1.2 ou mais novo), e teclado. Na primeira vez toque em **Parear** e digite o código que aparece na TV
 - **Desligar em…** 30 min, 1 h ou 2 h: o celular desliga a TV LG na hora marcada
 - Os IPs estão no código (`LgTv.kt` e `AndroidTvRemote.kt`); vale reservar esses IPs no roteador
 

@@ -46,7 +46,18 @@ class LgTv(
     @Volatile var muted = false; private set
     /** App em primeiro plano na TV (ex.: "com.webos.app.hdmi3"). */
     @Volatile var foreground = ""; private set
-    @Volatile var pictureMode = ""; private set
+    /** Estado de energia que a TV informa: "Active", "Active Standby", "Suspend", "Screen Off"... */
+    @Volatile var powerState = ""; private set
+    /** Pedimos para desligar: mostra desligada na hora, sem esperar a conexão cair. */
+    @Volatile private var turningOff = false
+    /** Pedimos para ligar: mostra "Ligando…" até a TV responder (ou desistir). */
+    @Volatile var startingUntil = 0L; private set
+
+    /** Ligada de verdade: conectada, sem pedido de desligar e sem estar em espera. */
+    val isOn: Boolean
+        get() = connected && !turningOff && (powerState.isEmpty() || powerState == "Active" || powerState == "Screen Off")
+
+    val starting: Boolean get() = !isOn && System.currentTimeMillis() < startingUntil
 
     private val client: OkHttpClient by lazy {
         // A TV usa um certificado próprio, sem autoridade: aceitamos só este endereço da rede de casa
@@ -77,6 +88,7 @@ class LgTv(
     fun connect() {
         if (ws != null) return
         error = null
+        turningOff = false
         ws = client.newWebSocket(Request.Builder().url("wss://$ip:3001").build(), listener)
     }
 
@@ -179,7 +191,11 @@ class LgTv(
             foreground = p?.optString("appId").orEmpty()
             onChange()
         }
-        readPictureMode()
+        startingUntil = 0
+        subscribe("ssap://com.webos.service.tvpower/power/getPowerState") { p ->
+            powerState = p?.optString("state").orEmpty()
+            onChange()
+        }
         // Canal das teclas (setas, OK, voltar, início, menu, cursor)
         request("ssap://com.webos.service.networkinput/getPointerInputSocket") { p ->
             val path = p?.optString("socketPath").orEmpty()
@@ -242,7 +258,19 @@ class LgTv(
     fun volumeUp() = request("ssap://audio/volumeUp")
     fun volumeDown() = request("ssap://audio/volumeDown")
     fun setMute(on: Boolean) = request("ssap://audio/setMute", JSONObject().put("mute", on))
-    fun turnOff() = request("ssap://system/turnOff")
+    fun turnOff() {
+        request("ssap://system/turnOff")
+        if (connected) {
+            turningOff = true
+            onChange()
+            // fecha a conexão logo depois do pedido, em vez de esperar ela cair sozinha
+            scope.launch {
+                Thread.sleep(1200)
+                disconnect()
+                onChange()
+            }
+        }
+    }
 
     /** Entrada HDMI 1, 2 ou 3 (abre o app da entrada, o jeito mais confiável no webOS). */
     fun input(hdmi: Int) = request("ssap://system.launcher/launch", JSONObject().put("id", "com.webos.app.hdmi$hdmi"))
@@ -255,32 +283,10 @@ class LgTv(
 
     fun toast(text: String) =request("ssap://system.notifications/createToast", JSONObject().put("message", text))
 
-    /** Modo de imagem "Jogo" (menos atraso) ou volta ao "Padrão". Algumas TVs recusam: aí avisa. */
-    fun setGameMode(on: Boolean, result: (Boolean) -> Unit) {
-        val settings = JSONObject().put("pictureMode", if (on) "game" else "standard")
-        request(
-            "ssap://settings/setSystemSettings",
-            JSONObject().put("category", "picture").put("settings", settings),
-        ) { p ->
-            val ok = p != null && p.optBoolean("returnValue", true)
-            if (ok) pictureMode = if (on) "game" else "standard"
-            result(ok)
-            onChange()
-        }
-    }
-
-    private fun readPictureMode() {
-        request(
-            "ssap://settings/getSystemSettings",
-            JSONObject().put("category", "picture").put("keys", JSONArray(listOf("pictureMode"))),
-        ) { p ->
-            pictureMode = p?.optJSONObject("settings")?.optString("pictureMode").orEmpty()
-            onChange()
-        }
-    }
-
     /** Liga a TV desligada pelo Wi-Fi (pacote "mágico" com o endereço MAC dela). */
     fun wake() {
+        startingUntil = System.currentTimeMillis() + 20_000
+        onChange()
         scope.launch {
             runCatching {
                 val macBytes = mac.split(":", "-").map { it.toInt(16).toByte() }.toByteArray()
@@ -299,8 +305,13 @@ class LgTv(
                 }
             }
             // Dá tempo da TV ligar a rede e tenta conectar
-            Thread.sleep(6000)
-            connect()
+            // Dá tempo da TV ligar a rede e tenta conectar algumas vezes
+            repeat(5) {
+                Thread.sleep(3000)
+                if (connected) return@launch
+                connect()
+            }
+            onChange()
         }
     }
 
