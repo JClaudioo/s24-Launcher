@@ -283,7 +283,7 @@ private fun ColumnScope.Hub(casa: CasaState?, phone: NowPlaying?, actions: CasaA
                 Tile(
                     "speaker", "MÚSICA", Modifier.weight(1f),
                     big = if (casa.musicActive) casa.musicTitle.ifBlank { "Sem título" } else "Nada tocando",
-                    sub = if (casa.musicActive) casa.musicArtist + if (casa.musicPlaying) " · tocando" else " · pausada" else "Metrolist",
+                    sub = if (casa.musicActive) casa.musicArtist + (if (casa.musicPlaying) " · tocando" else " · pausada") else "Metrolist",
                     bigSmall = true,
                     action = {
                         Box(
@@ -509,6 +509,7 @@ private fun TempRuler(target: Int, on: Boolean, onChange: (Int) -> Unit) {
     var dragging by remember { mutableFloatStateOf(-1f) }
     BoxWithConstraints(Modifier.fillMaxWidth().height(28.dp)) {
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+        val trackW = maxWidth
         fun toTemp(f: Float) = (17 + (f * 13)).roundToInt().coerceIn(17, 30)
         val frac = if (dragging >= 0f) (toTemp(dragging) - 17) / 13f else (target - 17) / 13f
         Box(
@@ -527,7 +528,7 @@ private fun TempRuler(target: Int, on: Boolean, onChange: (Int) -> Unit) {
         ) {
             Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0x38F4F6F8)))
             Box(Modifier.fillMaxWidth(frac).height(2.dp).background(if (on) Palette.Red else Palette.Ink.copy(alpha = 0.4f)))
-            Box(Modifier.padding(start = (maxWidth - 24.dp) * frac).size(24.dp).clip(CircleShape).background(Palette.Ink))
+            Box(Modifier.padding(start = (trackW - 24.dp) * frac).size(24.dp).clip(CircleShape).background(Palette.Ink))
         }
     }
     Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
