@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -563,11 +564,26 @@ private fun ColumnScope.MusicPage(casa: CasaState, phone: NowPlaying?, actions: 
     }
     Spacer(Modifier.height(26.dp))
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        // Capa da música (do YouTube); sem capa, o desenho da caixa de som
+        var cover by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+        LaunchedEffect(casa.musicId) { cover = br.joao.launcher.data.Cover.load(casa.musicId) }
         Box(
-            Modifier.size(180.dp).clip(RoundedCornerShape(24.dp)).background(Palette.Ink.copy(alpha = 0.06f))
+            Modifier.size(220.dp).clip(RoundedCornerShape(24.dp)).background(Palette.Ink.copy(alpha = 0.06f))
                 .border(1.dp, Palette.Ink.copy(alpha = 0.1f), RoundedCornerShape(24.dp)),
             contentAlignment = Alignment.Center,
-        ) { Glyph("speaker", 60.dp, tint = Palette.Ink.copy(alpha = 0.5f)) }
+        ) {
+            val bmp = cover
+            if (bmp != null && casa.musicActive) {
+                androidx.compose.foundation.Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = "Capa de ${casa.musicTitle}",
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Glyph("speaker", 60.dp, tint = Palette.Ink.copy(alpha = 0.5f))
+            }
+        }
         Spacer(Modifier.height(18.dp))
         Txt(if (casa.musicActive) casa.musicTitle.ifBlank { "Sem título" } else "Nada tocando no Echo", 22.sp, weight = FontWeight.ExtraBold, maxLines = 1)
         Spacer(Modifier.height(4.dp))

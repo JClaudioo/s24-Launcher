@@ -59,6 +59,8 @@ data class CasaState(
     val readAt: Long = android.os.SystemClock.elapsedRealtime(),
     /** Posição e duração da música no Echo, em ms (quando foi lido). */
     val musicPositionMs: Long = 0,
+    /** Código da música no YouTube (para buscar a capa). */
+    val musicId: String = "",
     val musicDurationMs: Long = 0,
     /** Despertadores do Echo; null = Echo antigo, sem esse recurso pela rede. */
     val alarms: List<EchoAlarm>? = null,
@@ -113,6 +115,7 @@ data class CasaState(
                 timerLeftMs = t.optLong("left"),
                 timerTotalMs = t.optLong("total"),
                 musicPositionMs = m.optLong("position"),
+                musicId = m.optString("id"),
                 musicDurationMs = m.optLong("duration").coerceAtLeast(0),
                 alarms = alarms,
                 nextAlarmTime = next?.optString("time").orEmpty(),
