@@ -179,6 +179,27 @@ object Glyphs {
         "phone" to listOf(p(rrect(7f, 3f, 10f, 18f, 2.5f)), p("M11 18h2")),
         "send" to listOf(p("M4 12h12", width = 2f), p("M12 7l5 5-5 5", red = true, width = 2f), p("M20 5v14", width = 2f)),
         "vol" to listOf(p("M4 9v6h4l5 4V5L8 9z"), p("M16 9a4 4 0 0 1 0 6", red = true)),
+        // Controle da TV
+        "up" to listOf(p("M6 15l6-6 6 6", width = 2f)),
+        "down" to listOf(p("M6 9l6 6 6-6", width = 2f)),
+        "left" to listOf(p("M15 6l-6 6 6 6", width = 2f)),
+        "right" to listOf(p("M9 6l6 6-6 6", width = 2f)),
+        "home" to listOf(p("M4 11l8-7 8 7"), p("M6 10v10h12V10"), p("M10 20v-5h4v5", red = true)),
+        "menu" to listOf(p("M5 7h14M5 12h14"), p("M5 17h14", red = true)),
+        "rew10" to listOf(p("M4 12a8 8 0 1 0 2.4-5.7"), p("M4 4v4.5h4.5", red = true)),
+        "fwd10" to listOf(p("M20 12a8 8 0 1 1-2.4-5.7"), p("M20 4v4.5h-4.5", red = true)),
+        "playpause" to listOf(p("M4 6l7 6-7 6z"), p("M15 6v12M19.5 6v12", red = true)),
+        "mute" to listOf(p("M4 9v6h4l5 4V5L8 9z"), p("M16 9.5l5 5M21 9.5l-5 5", red = true)),
+        "box" to listOf(p(rrect(3f, 8f, 18f, 9f, 2f)), p("M7 12.5h.01", red = true, width = 2.4f), p("M6 20h12")),
+        "game" to listOf(
+            p(rrect(2.5f, 7f, 19f, 11f, 5.5f)), p("M7 10.5v4M5 12.5h4"),
+            p("M15.5 11.5h.01M18 13.5h.01", red = true, width = 2.4f),
+        ),
+        "keyboard" to listOf(
+            p(rrect(2.5f, 6f, 19f, 12f, 2f)),
+            p("M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 13.5h.01M18 13.5h.01M18 10h.01", width = 2f),
+            p("M8.5 14.5h7", red = true),
+        ),
         // Gaveta: categoria "Todos"
         "all" to listOf(
             p(circle(6f, 6f, 1.6f)), p(circle(12f, 6f, 1.6f)), p(circle(18f, 6f, 1.6f)),

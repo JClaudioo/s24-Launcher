@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <queries>
         <intent>
@@ -69,6 +70,11 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/lock_widget_info" />
         </receiver>
+
+        <!-- "Desligar a TV em…": hora marcada para desligar a TV LG -->
+        <receiver
+            android:name=".data.TvSleepReceiver"
+            android:exported="false" />
 
         <service
             android:name=".media.MediaListenerService"

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.joao.launcher.data.CasaState
+import br.joao.launcher.data.TvState
 import br.joao.launcher.media.NowPlaying
 
 class CasaActions(
@@ -165,14 +166,14 @@ private fun WidgetRow(
 // ------------------------------------------------------------------ painel Casa (3.3)
 
 /** Telas do painel Casa: o painel com os blocos e uma tela para cada aparelho. */
-private enum class CasaPage { HUB, AR, LUZ, MUSICA, ALARMES }
+private enum class CasaPage { HUB, AR, LUZ, MUSICA, ALARMES, TV }
 
 /**
  * Painel Casa: sobe de baixo ao tocar no widget. Mostra um bloco por aparelho (estado + ação rápida);
  * tocar no bloco abre a tela daquele aparelho, e a seta (ou o voltar) retorna ao painel.
  */
 @Composable
-fun CasaSheet(casa: CasaState?, phone: NowPlaying?, actions: CasaActions) {
+fun CasaSheet(casa: CasaState?, phone: NowPlaying?, actions: CasaActions, tv: TvState, tvActions: TvActions) {
     var page by remember { mutableStateOf(CasaPage.HUB) }
     BackHandler(enabled = page != CasaPage.HUB) { page = CasaPage.HUB }
     val back = { page = CasaPage.HUB }
@@ -208,15 +209,18 @@ fun CasaSheet(casa: CasaState?, phone: NowPlaying?, actions: CasaActions) {
                 Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(4.dp)
                     .clip(RoundedCornerShape(2.dp)).background(Palette.Ink.copy(alpha = 0.25f)),
             )
-            if (casa == null || casa.pairing || page == CasaPage.HUB) {
-                Hub(casa, phone, actions) { page = it }
+            // A TV não depende do Echo: abre mesmo com o Echo fora da rede
+            if (page == CasaPage.TV) {
+                TvPage(tv, tvActions, back)
+            } else if (casa == null || casa.pairing || page == CasaPage.HUB) {
+                Hub(casa, phone, actions, tv, tvActions) { page = it }
             } else {
                 when (page) {
                     CasaPage.AR -> AcPage(casa, actions, back)
                     CasaPage.LUZ -> LightPage(back)
                     CasaPage.MUSICA -> MusicPage(casa, phone, actions, back)
                     CasaPage.ALARMES -> AlarmsPage(casa, actions, back)
-                    CasaPage.HUB -> {}
+                    CasaPage.HUB, CasaPage.TV -> {}
                 }
             }
         }
@@ -224,7 +228,7 @@ fun CasaSheet(casa: CasaState?, phone: NowPlaying?, actions: CasaActions) {
 }
 
 @Composable
-private fun ColumnScope.Hub(casa: CasaState?, phone: NowPlaying?, actions: CasaActions, open: (CasaPage) -> Unit) {
+private fun ColumnScope.Hub(casa: CasaState?, phone: NowPlaying?, actions: CasaActions, tv: TvState, tvActions: TvActions, open: (CasaPage) -> Unit) {
     Spacer(Modifier.height(18.dp))
     // Cabeçalho, no estilo da gaveta
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -246,6 +250,9 @@ private fun ColumnScope.Hub(casa: CasaState?, phone: NowPlaying?, actions: CasaA
             "O controle funciona no Wi-Fi de casa, com o Echo ligado. " +
                 "Se continuar assim, digite o IP do Echo em Gaveta › Mais opções › Endereço do Echo.",
         )
+        // A TV funciona sem o Echo
+        Spacer(Modifier.height(16.dp))
+        TvTile(tv, tvActions, Modifier.fillMaxWidth()) { open(CasaPage.TV) }
     } else if (casa.pairing) {
         Notice(
             "Permita este celular no Echo",
@@ -295,13 +302,7 @@ private fun ColumnScope.Hub(casa: CasaState?, phone: NowPlaying?, actions: CasaA
                     },
                     onOpen = { open(CasaPage.MUSICA) },
                 )
-                // TV: o controle remoto entra na próxima versão (falta confirmar as entradas HDMI)
-                Tile(
-                    "tv", "TV", Modifier.weight(1f).alpha(0.55f),
-                    big = "Em breve", sub = "Controle remoto",
-                    action = { PowerDot(false, "Liga ou desliga a TV", null) },
-                    onOpen = {},
-                )
+                TvTile(tv, tvActions, Modifier.weight(1f)) { open(CasaPage.TV) }
             }
             Spacer(Modifier.height(gap))
             val timerOn = casa.timerState != "idle"
@@ -346,6 +347,23 @@ private fun ColumnScope.Hub(casa: CasaState?, phone: NowPlaying?, actions: CasaA
         SceneButton("moon", "Dormir", Modifier.weight(1f)) { if (casa != null) actions.sceneSleep() }
         SceneButton("power", "Desligar tudo", Modifier.weight(1f), red = true) { if (casa != null) actions.sceneOff() }
     }
+}
+
+/** Bloco da TV LG: ligada (e em qual entrada) ou desligada; o botão liga/desliga. */
+@Composable
+private fun TvTile(tv: TvState, tvActions: TvActions, modifier: Modifier, onOpen: () -> Unit) {
+    Tile(
+        "tv", "TV", modifier,
+        big = if (tv.lgOn) "Ligada" else "Desligada",
+        sub = when {
+            tv.lgWaitingPermission -> "Aceite o aviso na TV"
+            tv.lgOn -> tv.lgInputName.ifBlank { "TV LG" }
+            else -> "Controle remoto"
+        },
+        bigSmall = false,
+        action = { PowerDot(tv.lgOn, "Liga ou desliga a TV", tvActions.lgPower) },
+        onOpen = onOpen,
+    )
 }
 
 @Composable
@@ -415,7 +433,7 @@ private fun PowerDot(on: Boolean, label: String, onClick: (() -> Unit)?) {
 
 /** Cabeçalho das telas: seta que volta ao painel, título e um botão opcional à direita. */
 @Composable
-private fun PageHeader(title: String, sub: String, onBack: () -> Unit, right: @Composable () -> Unit = {}) {
+internal fun PageHeader(title: String, sub: String, onBack: () -> Unit, right: @Composable () -> Unit = {}) {
     Spacer(Modifier.height(12.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp, 48.dp).tap("Voltar ao painel Casa", onBack), contentAlignment = Alignment.CenterStart) { Glyph("back", 24.dp) }

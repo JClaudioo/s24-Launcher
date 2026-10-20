@@ -40,6 +40,9 @@ import br.joao.launcher.data.BatteryMonitor
 import br.joao.launcher.data.CasaClient
 import br.joao.launcher.data.Launch
 import br.joao.launcher.data.SystemActions
+import br.joao.launcher.data.AndroidTvRemote
+import br.joao.launcher.data.TvHub
+import br.joao.launcher.ui.TvActions
 import br.joao.launcher.data.WeatherRepository
 import br.joao.launcher.data.WeatherState
 import br.joao.launcher.media.MediaMonitor
@@ -63,6 +66,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var media: MediaMonitor
     private lateinit var weatherRepo: WeatherRepository
     private lateinit var casa: CasaClient
+    private lateinit var tv: TvHub
 
     private var drawerOpen by mutableStateOf(false)
     private var casaOpen by mutableStateOf(false)
@@ -90,6 +94,7 @@ class MainActivity : ComponentActivity() {
         weatherRepo = app.weather
         weather = weatherRepo.cached()
         casa = CasaClient(this)
+        tv = TvHub(this)
 
         if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
             btPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
@@ -106,6 +111,7 @@ class MainActivity : ComponentActivity() {
             val battery by batteries.items.collectAsState()
             val playing by media.state.collectAsState()
             val casaState by casa.state.collectAsState()
+            val tvState by tv.state.collectAsState()
 
             BackHandler(enabled = drawerOpen) { drawerOpen = false }
             BackHandler(enabled = casaOpen) { casaOpen = false }
@@ -140,7 +146,7 @@ class MainActivity : ComponentActivity() {
                     enter = slideInVertically(tween(260)) { it / 3 } + fadeIn(tween(200)),
                     exit = slideOutVertically(tween(220)) { it / 3 } + fadeOut(tween(180)),
                 ) {
-                    CasaSheet(casaState, playing, casaActions())
+                    CasaSheet(casaState, playing, casaActions(), tvState, tvActions())
                 }
             }
         }
@@ -162,6 +168,7 @@ class MainActivity : ComponentActivity() {
         drawerOpen = false
         casaOpen = false
         casa.stop()
+        tv.stop()
     }
 
     override fun onDestroy() {
@@ -237,6 +244,7 @@ class MainActivity : ComponentActivity() {
         },
         openCasa = {
             casaOpen = true
+            tv.ensure()
             lifecycleScope.launch { casa.refresh(ac = true) }
         },
     )
@@ -276,6 +284,69 @@ class MainActivity : ComponentActivity() {
                 .show()
         },
     )
+
+    // ------------------------------------------------------------------ TV (direto do celular)
+
+    private fun tvActions() = TvActions(
+        ensure = { tv.ensure() },
+        lgPower = { tv.lgPower() },
+        lgButton = { tv.lg.button(it) },
+        lgVolUp = { tv.lg.volumeUp() },
+        lgVolDown = { tv.lg.volumeDown() },
+        lgMute = { tv.lg.setMute(!tv.state.value.lgMuted) },
+        lgInput = { tv.lg.input(it) },
+        lgGame = {
+            val on = !tv.state.value.lgGame
+            tv.lg.setGameMode(on) { ok -> if (!ok) runOnUiThread { toast("A TV não aceitou trocar o modo de imagem pelo celular") } }
+        },
+        lgKeyboard = { askText("Escrever na TV LG") { text, enter -> tv.lg.typeText(text, enter) } },
+        boxKey = { tv.box.key(it) },
+        boxApp = { tv.box.launch(it) },
+        boxPair = { pairBox() },
+        boxKeyboard = {
+            askText("Escrever na TV box") { text, enter ->
+                tv.box.typeText(text)
+                if (enter) tv.box.key(AndroidTvRemote.KEY_ENTER)
+            }
+        },
+        sleep = { tv.setSleep(it) },
+    )
+
+    /** Pareamento da TV box: pede o código e mostra o campo para digitar o que apareceu na TV. */
+    private fun pairBox() {
+        tv.box.startPairing()
+        val field = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            hint = "código de 6 caracteres"
+            filters = arrayOf<android.text.InputFilter>(android.text.InputFilter.LengthFilter(6), android.text.InputFilter.AllCaps())
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Parear a TV box")
+            .setMessage("Apareceu um código na TV. Digite aqui (letras e números).")
+            .setView(field)
+            .setPositiveButton("Parear") { _, _ ->
+                tv.submitBoxCode(field.text.toString()) { ok ->
+                    toast(if (ok) "TV box pareada" else (tv.box.error ?: "Não deu certo. Tente de novo."))
+                }
+            }
+            .setNegativeButton("Cancelar") { _, _ -> tv.box.cancelPairing() }
+            .show()
+    }
+
+    /** Teclado da TV: escreve no campo aberto (busca, login...). "Enviar" aperta OK/Buscar no fim. */
+    private fun askText(title: String, send: (String, Boolean) -> Unit) {
+        val field = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            hint = "abra um campo de texto na TV antes"
+        }
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(field)
+            .setPositiveButton("Enviar") { _, _ -> send(field.text.toString(), true) }
+            .setNeutralButton("Só escrever") { _, _ -> send(field.text.toString(), false) }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
 
     /**
      * Novo despertador (a == null) ou editar um: escolhe a hora e depois os dias.
