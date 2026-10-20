@@ -18,6 +18,18 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
+/** Um despertador do Echo. days = dias da semana em bits (bit 0 = domingo); 0 = só uma vez. */
+data class EchoAlarm(
+    val id: Int,
+    val hour: Int,
+    val minute: Int,
+    val days: Int,
+    val daysText: String,
+    val enabled: Boolean,
+) {
+    val time: String get() = "%02d:%02d".format(hour, minute)
+}
+
 /** Estado do Echo (Modo Casa), lido pela rede de casa. */
 data class CasaState(
     val acConfigured: Boolean,
@@ -45,6 +57,14 @@ data class CasaState(
     val timerLeftMs: Long = 0,
     val timerTotalMs: Long = 0,
     val readAt: Long = android.os.SystemClock.elapsedRealtime(),
+    /** Posição e duração da música no Echo, em ms (quando foi lido). */
+    val musicPositionMs: Long = 0,
+    val musicDurationMs: Long = 0,
+    /** Despertadores do Echo; null = Echo antigo, sem esse recurso pela rede. */
+    val alarms: List<EchoAlarm>? = null,
+    /** Próximo despertador: "06:30" e "amanhã (ter)", ou "" se nenhum ligado. */
+    val nextAlarmTime: String = "",
+    val nextAlarmWhen: String = "",
 ) {
     /** Tempo restante do timer agora (conta o tempo desde a leitura, se estiver rodando). */
     fun timerLeftNow(): Long {
@@ -57,6 +77,20 @@ data class CasaState(
             val ac = j.optJSONObject("ac") ?: JSONObject()
             val m = j.optJSONObject("music") ?: JSONObject()
             val t = j.optJSONObject("timer") ?: JSONObject()
+            val next = j.optJSONObject("nextAlarm")
+            val alarms = j.optJSONArray("alarms")?.let { arr ->
+                (0 until arr.length()).map { i ->
+                    val o = arr.getJSONObject(i)
+                    EchoAlarm(
+                        id = o.optInt("id"),
+                        hour = o.optInt("hour"),
+                        minute = o.optInt("minute"),
+                        days = o.optInt("days"),
+                        daysText = o.optString("daysText"),
+                        enabled = o.optBoolean("enabled", true),
+                    )
+                }
+            }
             return CasaState(
                 acConfigured = ac.optBoolean("configured"),
                 acOn = ac.optBoolean("on"),
@@ -78,6 +112,11 @@ data class CasaState(
                 timerState = t.optString("state", "idle"),
                 timerLeftMs = t.optLong("left"),
                 timerTotalMs = t.optLong("total"),
+                musicPositionMs = m.optLong("position"),
+                musicDurationMs = m.optLong("duration").coerceAtLeast(0),
+                alarms = alarms,
+                nextAlarmTime = next?.optString("time").orEmpty(),
+                nextAlarmWhen = next?.optString("when").orEmpty(),
             )
         }
     }

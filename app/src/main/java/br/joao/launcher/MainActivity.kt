@@ -264,7 +264,45 @@ class MainActivity : ComponentActivity() {
         volume = { pct -> casa.send("/music?vol=$pct") },
         sceneSleep = { casa.send("/scene?name=sleep"); toast("Echo em modo Dormir") },
         sceneOff = { casa.send("/scene?name=off"); toast("Ar desligado e música do Echo pausada") },
+        acTemp = { t -> casa.send("/ac?temp=$t") },
+        alarmAdd = { pickAlarm(null) },
+        alarmEdit = { a -> pickAlarm(a) },
+        alarmToggle = { a -> casa.send("/alarm?id=${a.id}&enabled=${if (a.enabled) 0 else 1}") },
+        alarmDelete = { a ->
+            AlertDialog.Builder(this)
+                .setTitle("Apagar o despertador das ${a.time}?")
+                .setPositiveButton("Apagar") { _, _ -> casa.send("/alarm?id=${a.id}&delete=1") }
+                .setNegativeButton("Cancelar", null)
+                .show()
+        },
     )
+
+    /**
+     * Novo despertador (a == null) ou editar um: escolhe a hora e depois os dias.
+     * Nenhum dia marcado = toca só uma vez.
+     */
+    private fun pickAlarm(a: br.joao.launcher.data.EchoAlarm?) {
+        val h0 = a?.hour ?: 6
+        val m0 = a?.minute ?: 30
+        android.app.TimePickerDialog(this, { _, h, m ->
+            val names = arrayOf("Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado")
+            val checked = BooleanArray(7) { i -> a != null && (a.days and (1 shl i)) != 0 }
+            if (a == null) for (i in 1..5) checked[i] = true // novo: seg a sex
+            AlertDialog.Builder(this)
+                .setTitle("Repetir em quais dias? (nenhum = só uma vez)")
+                .setMultiChoiceItems(names, checked) { _, i, on -> checked[i] = on }
+                .setPositiveButton("Salvar") { _, _ ->
+                    var mask = 0
+                    checked.forEachIndexed { i, on -> if (on) mask = mask or (1 shl i) }
+                    val time = "%02d:%02d".format(h, m)
+                    if (a == null) casa.send("/alarm?add=$time&days=$mask")
+                    else casa.send("/alarm?id=${a.id}&time=$time&days=$mask")
+                    toast("Despertador das $time salvo no Echo")
+                }
+                .setNegativeButton("Cancelar", null)
+                .show()
+        }, h0, m0, true).show()
+    }
 
     /** Digitar o IP do Echo na mão (se a busca automática na rede não achar). */
     /** "Outro" no timer do Echo: digitar os minutos. */
