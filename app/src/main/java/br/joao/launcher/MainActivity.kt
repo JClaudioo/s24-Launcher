@@ -439,7 +439,35 @@ class MainActivity : ComponentActivity() {
         },
         defaultLauncher = { SystemActions.homeSettings(this) },
         echoAddress = { askEchoAddress() },
+        lastError = { showLastError() },
     )
+
+    /** Último fechamento com erro: mostra o texto e deixa copiar para mandar. */
+    private fun showLastError() {
+        val file = java.io.File(filesDir, "ultimo-erro.txt")
+        if (!file.exists()) {
+            toast("Nenhum erro registrado")
+            return
+        }
+        val text = file.readText()
+        val view = android.widget.TextView(this).apply {
+            setText(text)
+            setTextIsSelectable(true)
+            textSize = 11f
+            setPadding(48, 24, 48, 24)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Último erro")
+            .setView(android.widget.ScrollView(this).apply { addView(view) })
+            .setPositiveButton("Copiar") { _, _ ->
+                val cm = getSystemService(android.content.ClipboardManager::class.java)
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Erro do launcher", text))
+                toast("Erro copiado: cole na conversa com o Claude")
+            }
+            .setNeutralButton("Apagar") { _, _ -> file.delete(); toast("Registro apagado") }
+            .setNegativeButton("Fechar", null)
+            .show()
+    }
 
     private fun grantMediaAccess() {
         toast("Ative \"Launcher S24 – música\" na lista")

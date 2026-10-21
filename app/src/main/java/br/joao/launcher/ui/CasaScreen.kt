@@ -530,7 +530,8 @@ private fun TempRuler(target: Int, on: Boolean, onChange: (Int) -> Unit) {
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
         val trackW = maxWidth
         fun toTemp(f: Float) = (17 + (f * 13)).roundToInt().coerceIn(17, 30)
-        val frac = if (dragging >= 0f) (toTemp(dragging) - 17) / 13f else (target - 17) / 13f
+        // O Echo pode mandar valores fora de 17–30 (ventilar, desumidificar, ar ainda sem resposta): a régua fica sempre dentro
+        val frac = (if (dragging >= 0f) (toTemp(dragging) - 17) / 13f else (target - 17) / 13f).coerceIn(0f, 1f)
         Box(
             Modifier
                 .fillMaxSize()
@@ -834,7 +835,7 @@ private fun VolumeBar(value: Int, onChange: (Int) -> Unit, modifier: Modifier) {
     var dragging by remember { mutableFloatStateOf(-1f) }
     BoxWithConstraints(modifier.height(32.dp)) {
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-        val frac = if (dragging >= 0f) dragging else value / 100f
+        val frac = (if (dragging >= 0f) dragging else value / 100f).coerceIn(0f, 1f)
         Box(
             Modifier
                 .fillMaxSize()

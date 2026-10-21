@@ -70,6 +70,8 @@ class DrawerActions(
     val applyWallpaper: () -> Unit,
     val defaultLauncher: () -> Unit,
     val echoAddress: () -> Unit,
+    /** Mostra (e copia) o motivo do último fechamento com erro. */
+    val lastError: () -> Unit,
 )
 
 @Composable
@@ -211,6 +213,7 @@ fun DrawerScreen(apps: List<AppEntry>, actions: DrawerActions) {
                 "Aplicar papel de parede (início e bloqueio)" to actions.applyWallpaper,
                 "Escolher o launcher padrão" to actions.defaultLauncher,
                 "Endereço do Echo (Modo Casa)" to actions.echoAddress,
+                "Último erro (para mandar ao Claude)" to actions.lastError,
             ),
         )
     }
