@@ -112,18 +112,11 @@ fun DrawerScreen(apps: List<AppEntry>, actions: DrawerActions) {
         apps.filter { it.category == tab }
     }
 
+    // Página de apps (ao lado da tela inicial): o papel de parede aparece bem escurecido ao fundo
     Box(
         Modifier
             .fillMaxSize()
-            .background(Palette.Panel)
-            .pointerInput(Unit) {
-                var total = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { total = 0f },
-                    onDragEnd = { if (total > threshold) actions.close() },
-                    onVerticalDrag = { _, dy -> total += dy },
-                )
-            },
+            .background(Color(0xDB0B0C0E)),
     ) {
         Column(
             Modifier
@@ -131,15 +124,7 @@ fun DrawerScreen(apps: List<AppEntry>, actions: DrawerActions) {
                 .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.ime))
                 .padding(horizontal = 20.dp),
         ) {
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).tap("Voltar para a tela inicial", actions.close), contentAlignment = Alignment.CenterStart) {
-                    Glyph("back", 22.dp)
-                }
-                Spacer(Modifier.weight(1f))
-                Txt("Deslize para baixo para fechar", 11.5.sp, color = Color(0x8CF4F6F8))
-            }
-
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(18.dp))
 
             Row(
                 Modifier.fillMaxWidth().padding(start = 6.dp, bottom = 18.dp),
@@ -168,8 +153,9 @@ fun DrawerScreen(apps: List<AppEntry>, actions: DrawerActions) {
 
             LazyVerticalGrid(
                 columns = GridCells.Fixed(5),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 196.dp, max = 430.dp).nestedScroll(closeOnOverscroll),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                // a grade ocupa a tela toda e rola quando não cabe
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                verticalArrangement = Arrangement.spacedBy(22.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 items(shown, key = { it.component.flattenToString() }) { app ->
@@ -178,9 +164,9 @@ fun DrawerScreen(apps: List<AppEntry>, actions: DrawerActions) {
             }
 
             if (!searching) {
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(14.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x14FFFFFF)))
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp)) {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp)) {
                     (listOf<Category?>(null) + Category.entries).forEach { c ->
                         val active = c == tab
                         Column(
@@ -200,6 +186,8 @@ fun DrawerScreen(apps: List<AppEntry>, actions: DrawerActions) {
             } else {
                 Spacer(Modifier.height(16.dp))
             }
+            PageDots(current = 1, onOther = actions.close)
+            Spacer(Modifier.height(8.dp))
         }
     }
 
@@ -259,7 +247,7 @@ private fun AppCell(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit)
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AppIcon(app, 30.dp)
+        AppIcon(app, 32.dp)
         Spacer(Modifier.height(8.dp))
         Txt(app.label, 10.5.sp, weight = FontWeight.SemiBold, color = Palette.InkSoft, maxLines = 1)
     }

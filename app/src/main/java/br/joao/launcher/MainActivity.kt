@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package br.joao.launcher
 
 import android.Manifest
@@ -69,6 +71,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var tv: TvHub
 
     private var drawerOpen by mutableStateOf(false)
+    /** Tela visível (entre onResume e onPause): só aí a troca de página é animada. */
+    private var resumed = false
+    /** Voltou de tela apagada/outro app: vai direto para a tela inicial, sem animação. */
+    private var snapHome = false
     private var casaOpen by mutableStateOf(false)
     private var apps by mutableStateOf<List<AppEntry>>(emptyList())
     private var weather by mutableStateOf<WeatherState?>(null)
@@ -123,22 +129,39 @@ class MainActivity : ComponentActivity() {
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
-                HomeScreen(
-                    now = now,
-                    weather = weather,
-                    music = playing,
-                    hasMediaAccess = mediaAccess,
-                    batteries = battery,
-                    casa = casaState,
-                    dock = dock,
-                    actions = homeActions(),
-                )
-                AnimatedVisibility(
-                    visible = drawerOpen,
-                    enter = slideInVertically(tween(260)) { it / 3 } + fadeIn(tween(200)),
-                    exit = slideOutVertically(tween(220)) { it / 3 } + fadeOut(tween(180)),
-                ) {
-                    DrawerScreen(apps, drawerActions())
+                // Duas páginas: tela inicial (0) e todos os apps (1), trocadas deslizando para o lado
+                val pager = androidx.compose.foundation.pager.rememberPagerState(pageCount = { 2 })
+                // drawerOpen = "estou na página de apps": abrir/fechar por botão ou gesto move a página
+                LaunchedEffect(drawerOpen) {
+                    val target = if (drawerOpen) 1 else 0
+                    val snap = snapHome || !resumed
+                    snapHome = false
+                    if (pager.currentPage != target) {
+                        if (snap) pager.scrollToPage(target) else pager.animateScrollToPage(target)
+                    }
+                }
+                LaunchedEffect(pager) {
+                    androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { drawerOpen = it == 1 }
+                }
+                androidx.compose.foundation.pager.HorizontalPager(
+                    state = pager,
+                    modifier = Modifier.fillMaxSize(),
+                    beyondViewportPageCount = 1,
+                ) { page ->
+                    if (page == 0) {
+                        HomeScreen(
+                            now = now,
+                            weather = weather,
+                            music = playing,
+                            hasMediaAccess = mediaAccess,
+                            batteries = battery,
+                            casa = casaState,
+                            dock = dock,
+                            actions = homeActions(),
+                        )
+                    } else {
+                        DrawerScreen(apps, drawerActions())
+                    }
                 }
                 // Cartão Casa (Echo Show): sobe de baixo ao tocar no widget
                 AnimatedVisibility(
@@ -154,6 +177,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        resumed = true
         apps = appsRepo.load()
         dock = dockItems()
         batteries.start()
@@ -165,6 +189,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        // tela apagada ou outro app por cima: na volta, sempre a tela inicial (página 1)
+        resumed = false
+        snapHome = true
         drawerOpen = false
         casaOpen = false
         casa.stop()

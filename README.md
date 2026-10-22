@@ -2,6 +2,13 @@
 
 Launcher pessoal para o Galaxy S24+ (One UI 9): relógio e clima no topo, player de música transparente, baterias do celular/relógio/fones (só aparecem quando conectados), dock monocromático com detalhes em vermelho e gaveta de apps por categoria.
 
+## Novidades: apps na página ao lado
+
+- A gaveta virou uma **página**: na tela inicial, deslize da direita para a esquerda (ou para cima) e aparecem todos os apps, com as categorias e a pesquisa, ocupando a tela toda
+- Deslize para a direita, toque nos pontinhos ou aperte voltar para retornar
+- Ao apagar a tela, abrir um app ou apertar o botão de início, o launcher volta sempre para a tela inicial
+- Gaveta › Mais opções › **Último erro**: se o launcher fechar com erro, o motivo fica guardado ali para copiar
+
 ## Novidades: controle da TV
 
 - No painel Casa, o bloco **TV** mostra se a TV LG está ligada e em qual entrada; o botão liga/desliga. Tocar no bloco abre o **controle remoto**

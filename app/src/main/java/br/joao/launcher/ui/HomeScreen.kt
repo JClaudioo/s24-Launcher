@@ -154,7 +154,9 @@ fun HomeScreen(
                 CasaWidget(casa, actions.openCasa, actions.casaNight, Modifier.weight(1f))
             }
             Spacer(Modifier.weight(1f))
-            Dock(dock, actions.openDrawer)
+            PageDots(current = 0, onOther = actions.openDrawer)
+            Spacer(Modifier.height(10.dp))
+            Dock(dock)
             Spacer(Modifier.height(14.dp))
             SearchPill(actions)
             Spacer(Modifier.height(14.dp))
@@ -351,15 +353,32 @@ private fun Batteries(items: List<BatteryItem>) {
 }
 
 @Composable
-private fun Dock(items: List<DockItem>, openDrawer: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+private fun Dock(items: List<DockItem>) {
+    // os apps ficam na página ao lado; o dock tem só os atalhos
+    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         items.forEach { item ->
             Box(Modifier.size(46.dp).tap(item.label, item.onClick), contentAlignment = Alignment.Center) {
                 Glyph(item.glyph, 26.dp)
             }
         }
-        Box(Modifier.size(46.dp).tap("Abrir gaveta de apps", openDrawer), contentAlignment = Alignment.Center) {
-            Glyph("grid", 24.dp)
+    }
+}
+
+/** Pontinhos das páginas (tela inicial e apps): o vermelho comprido é a página atual; tocar leva à outra. */
+@Composable
+fun PageDots(current: Int, onOther: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(20.dp).tap(if (current == 0) "Ir para a página de apps" else "Voltar para a tela inicial", onOther),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (i in 0..1) {
+            if (i > 0) Spacer(Modifier.width(6.dp))
+            Box(
+                Modifier.width(if (i == current) 16.dp else 6.dp).height(6.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
+                    .background(if (i == current) Palette.Red else Palette.Ink.copy(alpha = 0.5f)),
+            )
         }
     }
 }
