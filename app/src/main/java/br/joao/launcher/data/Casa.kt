@@ -67,6 +67,8 @@ data class CasaState(
     /** Próximo despertador: "06:30" e "amanhã (ter)", ou "" se nenhum ligado. */
     val nextAlarmTime: String = "",
     val nextAlarmWhen: String = "",
+    /** Celular tocando no Echo pelo Bluetooth agora (Echo 3.10); null = Echo antigo. */
+    val btConnected: Boolean? = null,
 ) {
     /** Tempo restante do timer agora (conta o tempo desde a leitura, se estiver rodando). */
     fun timerLeftNow(): Long {
@@ -120,6 +122,7 @@ data class CasaState(
                 alarms = alarms,
                 nextAlarmTime = next?.optString("time").orEmpty(),
                 nextAlarmWhen = next?.optString("when").orEmpty(),
+                btConnected = j.optJSONObject("bt")?.optBoolean("connected"),
             )
         }
     }

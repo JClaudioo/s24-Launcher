@@ -64,8 +64,8 @@ class CasaActions(
     val musicPrev: () -> Unit,
     val musicToggle: () -> Unit,
     val musicNext: () -> Unit,
-    /** Pausa a música do celular e continua no Echo, do mesmo ponto. */
-    val sendToEcho: () -> Unit,
+    /** Pede ao Echo para se conectar a este celular pelo Bluetooth (o som passa a sair lá). */
+    val btConnect: () -> Unit,
     /** Volume da música do Echo (0 a 100). */
     val volume: (Int) -> Unit,
     /** Desligar o ar sozinho: próxima opção (não, 1 h, 2 h, 04:00, 06:00). */
@@ -166,7 +166,7 @@ private fun WidgetRow(
 // ------------------------------------------------------------------ painel Casa (3.3)
 
 /** Telas do painel Casa: o painel com os blocos e uma tela para cada aparelho. */
-private enum class CasaPage { HUB, AR, LUZ, MUSICA, ALARMES, TV }
+private enum class CasaPage { HUB, AR, LUZ, ALARMES, TV }
 
 /**
  * Painel Casa: sobe de baixo ao tocar no widget. Mostra um bloco por aparelho (estado + ação rápida);
@@ -218,7 +218,6 @@ fun CasaSheet(casa: CasaState?, phone: NowPlaying?, actions: CasaActions, tv: Tv
                 when (page) {
                     CasaPage.AR -> AcPage(casa, actions, back)
                     CasaPage.LUZ -> LightPage(back)
-                    CasaPage.MUSICA -> MusicPage(casa, phone, actions, back)
                     CasaPage.ALARMES -> AlarmsPage(casa, actions, back)
                     CasaPage.HUB, CasaPage.TV -> {}
                 }
@@ -260,9 +259,10 @@ private fun ColumnScope.Hub(casa: CasaState?, phone: NowPlaying?, actions: CasaA
                 "Se o aviso sumiu, feche e abra este painel de novo.",
         )
     } else {
-            if (phone != null && phone.playing && phone.title.isNotBlank()) {
+            // Celular fora do Echo: atalho para conectar só ao Echo pelo Bluetooth
+            if (casa.btConnected == false) {
                 Spacer(Modifier.height(16.dp))
-                PhoneStrip(phone, actions.sendToEcho)
+                BtStrip(actions.btConnect)
             }
             Spacer(Modifier.height(16.dp))
             val gap = 10.dp
@@ -291,7 +291,7 @@ private fun ColumnScope.Hub(casa: CasaState?, phone: NowPlaying?, actions: CasaA
                 Tile(
                     "speaker", "MÚSICA", Modifier.weight(1f),
                     big = if (casa.musicActive) casa.musicTitle.ifBlank { "Sem título" } else "Nada tocando",
-                    sub = if (casa.musicActive) casa.musicArtist + (if (casa.musicPlaying) " · tocando" else " · pausada") else "Metrolist",
+                    sub = if (casa.musicActive) casa.musicArtist + (if (casa.musicPlaying) " · tocando" else " · pausada") else "Conecte o celular",
                     bigSmall = true,
                     action = {
                         Box(
@@ -300,7 +300,7 @@ private fun ColumnScope.Hub(casa: CasaState?, phone: NowPlaying?, actions: CasaA
                             contentAlignment = Alignment.Center,
                         ) { Glyph(if (casa.musicPlaying) "pause" else "play", 18.dp) }
                     },
-                    onOpen = { open(CasaPage.MUSICA) },
+                    onOpen = actions.musicToggle,
                 )
                 TvTile(tv, tvActions, Modifier.weight(1f)) { open(CasaPage.TV) }
             }
@@ -572,88 +572,6 @@ private fun ColumnScope.LightPage(onBack: () -> Unit) {
     Spacer(Modifier.weight(1f))
 }
 
-// ------------------------------------------------------------------ tela da música
-
-@Composable
-private fun ColumnScope.MusicPage(casa: CasaState, phone: NowPlaying?, actions: CasaActions, onBack: () -> Unit) {
-    PageHeader("Música no Echo", if (casa.musicActive) (if (casa.musicPlaying) "Metrolist · tocando" else "Metrolist · pausada") else "Metrolist", onBack)
-    if (phone != null && phone.playing && phone.title.isNotBlank()) {
-        Spacer(Modifier.height(18.dp))
-        PhoneStrip(phone, actions.sendToEcho)
-    }
-    Spacer(Modifier.height(26.dp))
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        // Capa da música (do YouTube); sem capa, o desenho da caixa de som
-        var cover by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-        LaunchedEffect(casa.musicId) { cover = br.joao.launcher.data.Cover.load(casa.musicId) }
-        Box(
-            Modifier.size(220.dp).clip(RoundedCornerShape(24.dp)).background(Palette.Ink.copy(alpha = 0.06f))
-                .border(1.dp, Palette.Ink.copy(alpha = 0.1f), RoundedCornerShape(24.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            val bmp = cover
-            if (bmp != null && casa.musicActive) {
-                androidx.compose.foundation.Image(
-                    bitmap = bmp.asImageBitmap(),
-                    contentDescription = "Capa de ${casa.musicTitle}",
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Glyph("speaker", 60.dp, tint = Palette.Ink.copy(alpha = 0.5f))
-            }
-        }
-        Spacer(Modifier.height(18.dp))
-        Txt(if (casa.musicActive) casa.musicTitle.ifBlank { "Sem título" } else "Nada tocando no Echo", 22.sp, weight = FontWeight.ExtraBold, maxLines = 1)
-        Spacer(Modifier.height(4.dp))
-        Txt(casa.musicArtist, 14.sp, color = Palette.InkSoft, maxLines = 1)
-    }
-    Spacer(Modifier.height(20.dp))
-    // Barra de tempo: anda sozinha entre as leituras do Echo
-    var pos by remember { mutableLongStateOf(casa.musicPositionMs) }
-    LaunchedEffect(casa) {
-        while (true) {
-            val elapsed = android.os.SystemClock.elapsedRealtime() - casa.readAt
-            pos = if (casa.musicPlaying) casa.musicPositionMs + elapsed else casa.musicPositionMs
-            if (casa.musicDurationMs > 0) pos = pos.coerceAtMost(casa.musicDurationMs)
-            kotlinx.coroutines.delay(500)
-        }
-    }
-    val dur = casa.musicDurationMs
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Txt(formatClock(pos), 11.sp, color = Palette.InkMuted)
-        Spacer(Modifier.width(10.dp))
-        Box(Modifier.weight(1f).height(2.dp).background(Color(0x38F4F6F8))) {
-            Box(Modifier.fillMaxWidth(if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f).height(2.dp).background(Palette.Red))
-        }
-        Spacer(Modifier.width(10.dp))
-        Txt(if (dur > 0) formatClock(dur) else "--:--", 11.sp, color = Palette.InkMuted)
-    }
-    Spacer(Modifier.height(16.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(52.dp).tap("Anterior", actions.musicPrev), contentAlignment = Alignment.Center) { Glyph("prev", 26.dp) }
-        Spacer(Modifier.width(28.dp))
-        Box(
-            Modifier.size(72.dp).clip(CircleShape).border(1.5.dp, Palette.Ink, CircleShape).tap("Tocar ou pausar", actions.musicToggle),
-            contentAlignment = Alignment.Center,
-        ) { Glyph(if (casa.musicPlaying) "pause" else "play", 28.dp) }
-        Spacer(Modifier.width(28.dp))
-        Box(Modifier.size(52.dp).tap("Próxima", actions.musicNext), contentAlignment = Alignment.Center) { Glyph("next", 26.dp) }
-    }
-    Spacer(Modifier.weight(1f))
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Rule))
-    Spacer(Modifier.height(10.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Glyph("vol", 20.dp)
-        Spacer(Modifier.width(12.dp))
-        VolumeBar(casa.volume, actions.volume, Modifier.weight(1f))
-        Spacer(Modifier.width(12.dp))
-        Txt("Echo ${casa.volume}%", 12.sp, weight = FontWeight.Bold, modifier = Modifier.width(70.dp))
-    }
-    Spacer(Modifier.height(8.dp))
-    Txt("Playlist ou álbum: compartilhe no YouTube Music › Tocar no Echo", 11.5.sp, color = Palette.InkMuted)
-}
-
 private fun formatClock(ms: Long): String {
     val s = ms / 1000
     return "%d:%02d".format(s / 60, s % 60)
@@ -724,7 +642,14 @@ private fun AlarmRow(a: EchoAlarm, actions: CasaActions) {
 }
 
 @Composable
-private fun PhoneStrip(phone: NowPlaying, onSend: () -> Unit) {
+private fun BtStrip(onConnect: () -> Unit) {
+    var connecting by remember { mutableStateOf(false) }
+    LaunchedEffect(connecting) {
+        if (connecting) {
+            kotlinx.coroutines.delay(15_000)
+            connecting = false
+        }
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -734,13 +659,12 @@ private fun PhoneStrip(phone: NowPlaying, onSend: () -> Unit) {
             .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Glyph("phone", 20.dp, tint = Palette.InkSoft)
+        Glyph("speaker", 20.dp, tint = Palette.InkSoft)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Txt("TOCANDO NO CELULAR", 10.5.sp, weight = FontWeight.SemiBold, color = Palette.InkMuted, letterSpacing = 1.sp)
+            Txt("MÚSICA NO ECHO", 10.5.sp, weight = FontWeight.SemiBold, color = Palette.InkMuted, letterSpacing = 1.sp)
             Spacer(Modifier.height(1.dp))
-            val name = listOf(phone.title, phone.artist).filter { it.isNotBlank() }.joinToString(" · ")
-            Txt(name, 14.sp, weight = FontWeight.Bold, maxLines = 1)
+            Txt(if (connecting) "Conectando ao Echo…" else "Celular fora do Echo", 14.sp, weight = FontWeight.Bold, maxLines = 1)
         }
         Spacer(Modifier.width(12.dp))
         Row(
@@ -748,13 +672,18 @@ private fun PhoneStrip(phone: NowPlaying, onSend: () -> Unit) {
                 .height(44.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(Palette.Red)
-                .tap("Passar a música do celular para o Echo", onSend)
+                .tap("Conectar o celular ao Echo pelo Bluetooth") {
+                    if (!connecting) {
+                        connecting = true
+                        onConnect()
+                    }
+                }
                 .padding(start = 12.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Glyph("send", 18.dp, tint = Color(0xFF0B0C0E), accent = Color(0xFF0B0C0E))
             Spacer(Modifier.width(6.dp))
-            Txt("Echo", 13.sp, weight = FontWeight.ExtraBold, color = Color(0xFF0B0C0E))
+            Txt(if (connecting) "…" else "Conectar", 13.sp, weight = FontWeight.ExtraBold, color = Color(0xFF0B0C0E))
         }
     }
 }
