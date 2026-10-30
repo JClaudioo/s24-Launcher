@@ -64,8 +64,6 @@ class CasaActions(
     val musicPrev: () -> Unit,
     val musicToggle: () -> Unit,
     val musicNext: () -> Unit,
-    /** Pede ao Echo para se conectar a este celular pelo Bluetooth (o som passa a sair lá). */
-    val btConnect: () -> Unit,
     /** Volume da música do Echo (0 a 100). */
     val volume: (Int) -> Unit,
     /** Desligar o ar sozinho: próxima opção (não, 1 h, 2 h, 04:00, 06:00). */
@@ -259,11 +257,6 @@ private fun ColumnScope.Hub(casa: CasaState?, phone: NowPlaying?, actions: CasaA
                 "Se o aviso sumiu, feche e abra este painel de novo.",
         )
     } else {
-            // Celular fora do Echo: atalho para conectar só ao Echo pelo Bluetooth
-            if (casa.btConnected == false) {
-                Spacer(Modifier.height(16.dp))
-                BtStrip(actions.btConnect)
-            }
             Spacer(Modifier.height(16.dp))
             val gap = 10.dp
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -639,53 +632,6 @@ private fun AlarmRow(a: EchoAlarm, actions: CasaActions) {
         }
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x14FFFFFF)))
-}
-
-@Composable
-private fun BtStrip(onConnect: () -> Unit) {
-    var connecting by remember { mutableStateOf(false) }
-    LaunchedEffect(connecting) {
-        if (connecting) {
-            kotlinx.coroutines.delay(15_000)
-            connecting = false
-        }
-    }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Palette.Ink.copy(alpha = 0.06f))
-            .border(1.dp, Palette.Ink.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
-            .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Glyph("speaker", 20.dp, tint = Palette.InkSoft)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Txt("MÚSICA NO ECHO", 10.5.sp, weight = FontWeight.SemiBold, color = Palette.InkMuted, letterSpacing = 1.sp)
-            Spacer(Modifier.height(1.dp))
-            Txt(if (connecting) "Conectando ao Echo…" else "Celular fora do Echo", 14.sp, weight = FontWeight.Bold, maxLines = 1)
-        }
-        Spacer(Modifier.width(12.dp))
-        Row(
-            Modifier
-                .height(44.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Palette.Red)
-                .tap("Conectar o celular ao Echo pelo Bluetooth") {
-                    if (!connecting) {
-                        connecting = true
-                        onConnect()
-                    }
-                }
-                .padding(start = 12.dp, end = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Glyph("send", 18.dp, tint = Color(0xFF0B0C0E), accent = Color(0xFF0B0C0E))
-            Spacer(Modifier.width(6.dp))
-            Txt(if (connecting) "…" else "Conectar", 13.sp, weight = FontWeight.ExtraBold, color = Color(0xFF0B0C0E))
-        }
-    }
 }
 
 @Composable

@@ -159,7 +159,7 @@ class MainActivity : ComponentActivity() {
                             actions = homeActions(),
                         )
                     } else {
-                        DrawerScreen(apps, drawerActions())
+                        DrawerScreen(apps, drawerActions(), visible = pager.currentPage == 1)
                     }
                 }
                 // Cartão Casa (Echo Show): sobe de baixo ao tocar no widget
@@ -288,7 +288,6 @@ class MainActivity : ComponentActivity() {
         musicPrev = { casa.send("/music?cmd=prev") },
         musicToggle = { casa.send("/music?cmd=toggle") },
         musicNext = { casa.send("/music?cmd=next") },
-        btConnect = { connectEchoBluetooth() },
         acOff = { casa.send("/ac?off=next") },
         timerStart = { min -> casa.send("/timer?start=$min") },
         timerAdd1 = { casa.send("/timer?add=1") },
@@ -498,31 +497,6 @@ class MainActivity : ComponentActivity() {
     private fun grantMediaAccess() {
         toast("Ative \"Launcher S24 – música\" na lista")
         SystemActions.notificationAccessSettings(this)
-    }
-
-    /**
-     * Conecta só ao Echo pelo Bluetooth: quem conecta é o Echo (o Android não deixa um app comum
-     * conectar um aparelho). O Bluetooth do celular precisa estar ligado; se não estiver, pede para ligar.
-     */
-    private fun connectEchoBluetooth() {
-        val adapter = (getSystemService(BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)?.adapter
-        if (adapter != null && !adapter.isEnabled) {
-            toast("Ligue o Bluetooth e toque em Conectar de novo")
-            runCatching { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }
-            return
-        }
-        lifecycleScope.launch {
-            val st = casa.sendNow("/bt?cmd=connect")
-            if (st == null) {
-                toast("O Echo não respondeu")
-                return@launch
-            }
-            // O Echo leva alguns segundos para conectar: confere duas vezes
-            delay(5000)
-            casa.refresh()
-            delay(5000)
-            if (casa.sendNow("/status")?.btConnected == false) toast("Não conectou. Veja se o Bluetooth do celular está ligado.")
-        }
     }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()

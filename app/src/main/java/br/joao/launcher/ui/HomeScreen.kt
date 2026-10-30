@@ -357,8 +357,8 @@ private fun Dock(items: List<DockItem>) {
     // os apps ficam na página ao lado; o dock tem só os atalhos
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         items.forEach { item ->
-            Box(Modifier.size(46.dp).tap(item.label, item.onClick), contentAlignment = Alignment.Center) {
-                Glyph(item.glyph, 26.dp)
+            Box(Modifier.size(54.dp).tap(item.label, item.onClick), contentAlignment = Alignment.Center) {
+                Pastilha(54.dp) { Glyph(item.glyph, 25.dp) }
             }
         }
     }

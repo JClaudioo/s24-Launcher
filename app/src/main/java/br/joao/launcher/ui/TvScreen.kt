@@ -155,13 +155,14 @@ fun ColumnScope.TvPage(tv: TvState, a: TvActions, onBack: () -> Unit) {
     }
 
     PageHeader("Controle", status, onBack) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val on = if (isBox) boxReady && tv.boxOn else tv.lgOn
+        // Liga/desliga só na TV LG: na aba da TV box o botão não tinha utilidade
+        if (!isBox) Row(verticalAlignment = Alignment.CenterVertically) {
+            val on = tv.lgOn
             Box(
                 Modifier.size(52.dp).clip(CircleShape)
                     .then(if (on) Modifier.background(Palette.Red) else Modifier.border(1.5.dp, Palette.Ink.copy(alpha = 0.5f), CircleShape))
                     .tap("Liga ou desliga a $name") {
-                        if (isBox) a.boxKey(AndroidTvRemote.KEY_POWER) else a.lgPower()
+                        a.lgPower()
                         sent(if (on) "Desligar" else "Ligar")
                     },
                 contentAlignment = Alignment.Center,

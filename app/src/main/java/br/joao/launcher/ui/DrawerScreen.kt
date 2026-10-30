@@ -75,13 +75,25 @@ class DrawerActions(
 )
 
 @Composable
-fun DrawerScreen(apps: List<AppEntry>, actions: DrawerActions) {
+fun DrawerScreen(apps: List<AppEntry>, actions: DrawerActions, visible: Boolean = true) {
     // null = categoria "Todos" (todos os apps em ordem alfabética), a primeira aba
     var tab by rememberSaveable { mutableStateOf<Category?>(null) }
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var menuOpen by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<AppEntry?>(null) }
+
+    // Saiu da página de apps: apaga a pesquisa e fecha o teclado (não fica por cima da tela inicial)
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(visible) {
+        if (!visible) {
+            searching = false
+            query = ""
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
+        }
+    }
 
     val density = LocalDensity.current
     val threshold = with(density) { 80.dp.toPx() }
@@ -253,19 +265,37 @@ private fun AppCell(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit)
     }
 }
 
+/**
+ * Ícone de app (2026-10): pastilha preta redonda com o desenho em linha branca e detalhe vermelho.
+ * [size] é o tamanho do desenho; a pastilha tem 1,5x.
+ */
 @Composable
 fun AppIcon(app: AppEntry, size: Dp) {
-    when {
-        app.glyph != null -> Glyph(app.glyph, size)
-        app.mono != null -> Image(app.mono, contentDescription = null, modifier = Modifier.size(size + 4.dp))
-        else -> Box(
-            Modifier.size(size).clip(CircleShape).border(1.6.dp, Palette.Ink, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Txt(app.label.take(1).uppercase(), (size.value * 0.5f).sp, family = Fonts.Display, weight = FontWeight.Black)
+    Pastilha(size * 1.5f, redDot = app.glyph == null) {
+        when {
+            app.glyph != null -> Glyph(app.glyph, size * 0.72f)
+            app.mono != null -> Image(app.mono, contentDescription = null, modifier = Modifier.size(size * 0.82f))
+            else -> Txt(app.label.take(1).uppercase(), (size.value * 0.5f).sp, family = Fonts.Tech, weight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** Fundo escuro redondo dos ícones; [redDot] põe o ponto vermelho no canto (apps sem desenho próprio). */
+@Composable
+fun Pastilha(diameter: Dp, redDot: Boolean = false, content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .size(diameter)
+            .clip(CircleShape)
+            .background(Color(0xE00A0A0C))
+            .border(1.dp, Palette.Ink.copy(alpha = 0.14f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+        if (redDot) {
             Box(
-                Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 2.dp).size(5.dp)
-                    .clip(CircleShape).background(Palette.Red),
+                Modifier.align(Alignment.BottomEnd).padding(bottom = diameter * 0.1f, end = diameter * 0.1f)
+                    .size(diameter * 0.14f).clip(CircleShape).background(Palette.Red),
             )
         }
     }
