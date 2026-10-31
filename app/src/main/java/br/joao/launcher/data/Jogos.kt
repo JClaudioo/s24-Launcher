@@ -69,7 +69,14 @@ data class Game(
 
 class League(val path: String, val short: String, val sport: Sport)
 
-data class JogosDay(val date: LocalDate, val games: List<Game>, val at: Long, val error: Boolean)
+data class JogosDay(
+    val date: LocalDate,
+    val games: List<Game>,
+    val at: Long,
+    val error: Boolean,
+    /** Algumas ligas não responderam (internet ruim). */
+    val partial: Boolean = false,
+)
 
 object Jogos {
     val zone: ZoneId = ZoneId.of("America/Sao_Paulo")
@@ -102,6 +109,19 @@ object Jogos {
 
     /** Tenistas brasileiros: aparecem em qualquer rodada. Os outros, só das quartas em diante. */
     private val tennisBr = listOf("fonseca", "haddad", "meligeni", "seyboth", "monteiro")
+
+    /**
+     * O que pesquisar no Google ao tocar num jogo: os dois times e a data (assim acha
+     * também jogo já encerrado). F1: GP + sessão + ano.
+     */
+    fun searchQuery(g: Game): String {
+        val date = g.start.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+        return when {
+            g.isEvent -> "${g.a.name} ${g.b.name.substringBefore(":").let { if (g.state == GameState.POST) "" else it }} ${g.start.year}".replace(Regex("\\s+"), " ").trim()
+            g.sport == Sport.TENIS -> "${g.a.name} x ${g.b.name} ${g.comp.substringBefore(" · ")} $date"
+            else -> "${g.a.name} x ${g.b.name} $date"
+        }
+    }
 
     /** O "dia" dos jogos vira às 2h: até lá ainda é ontem. */
     fun today(now: LocalDateTime = LocalDateTime.now(zone)): LocalDate = now.minusHours(2).toLocalDate()
@@ -155,9 +175,10 @@ object Jogos {
             val channels = async { runCatching { channelPage(date) }.getOrNull() }
             val games = results.flatMap { it.getOrDefault(emptyList()) }
             val failed = results.all { it.isFailure }
+            val partial = results.any { it.isFailure }
             val page = channels.await()
             val withTv = if (page == null) games else games.map { it.copy(channels = findChannels(page, it)) }
-            JogosDay(date, withTv.sortedBy { it.start }, System.currentTimeMillis(), failed)
+            JogosDay(date, withTv.sortedBy { it.start }, System.currentTimeMillis(), failed, partial)
         }
     }
 
@@ -423,7 +444,7 @@ object Jogos {
 }
 
 /** Guarda o dia carregado e busca de novo só quando precisa. */
-class JogosRepository {
+class JogosRepository(private val online: () -> Boolean = { true }) {
     private val _state = MutableStateFlow<JogosDay?>(null)
     val state: StateFlow<JogosDay?> = _state
     private val cache = HashMap<LocalDate, JogosDay>()
@@ -445,11 +466,24 @@ class JogosRepository {
     suspend fun load(date: LocalDate, force: Boolean = false): JogosDay? {
         if (!force && !isStale(date)) return cache[date].also { if (date == Jogos.today()) _state.value = it }
         if (loading) return cache[date]
+        val old = cache[date]
+        // sem internet: nem tenta; mantém o que já tinha e avisa
+        if (!online()) {
+            val off = old?.copy(error = true) ?: JogosDay(date, emptyList(), 0L, error = true)
+            cache[date] = off
+            if (date == Jogos.today()) _state.value = off
+            return off
+        }
         loading = true
         try {
             val day = Jogos.fetchDay(date)
-            // rede caiu: mantém o que já tinha
-            val keep = if (day.error && cache[date] != null) cache[date]!!.copy(error = true) else day
+            // rede caiu (toda ou parte): mantém o que já tinha
+            val keep = when {
+                old == null || old.games.isEmpty() -> day
+                day.error -> old.copy(error = true)
+                day.partial && day.games.size < old.games.size -> old.copy(error = true)
+                else -> day
+            }
             cache[date] = keep
             if (date == Jogos.today()) {
                 _state.value = keep

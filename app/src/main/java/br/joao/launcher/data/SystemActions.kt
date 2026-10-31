@@ -36,20 +36,39 @@ object SystemActions {
     }
 
     /**
-     * Google Lens. O atalho antigo ("googleapp://lens") abria o app do Google sem a câmera;
-     * agora tenta primeiro a tela do Lens que os launchers usam, depois as outras.
+     * Google Lens. Tenta, nesta ordem, os jeitos que outros launchers usam para abrir a câmera do Lens
+     * (dentro do app do Google e no app Lens separado). Se nenhum abrir, avisa.
      */
-    fun lens(context: Context) {
+    fun lens(context: Context): Boolean {
+        val lensUri = Uri.parse("google://lens")
+        val clear = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         val tries = listOf(
-            Intent(Intent.ACTION_MAIN)
-                .setComponent(android.content.ComponentName(GOOGLE, "com.google.android.apps.search.lens.LensExportedActivity"))
-                .putExtra("LensHomescreenShortcut", true)
-                .putExtra("lens_activity_launch_source", "home_screen_widget"),
-            Intent(Intent.ACTION_VIEW, Uri.parse("google://lens")).setPackage(GOOGLE),
+            Intent.makeMainActivity(android.content.ComponentName(GOOGLE, "com.google.android.apps.search.lens.LensExportedActivity"))
+                .setData(lensUri).putExtra("LensHomescreenShortcut", true).addFlags(clear),
+            Intent(Intent.ACTION_VIEW, lensUri).setPackage(GOOGLE).putExtra("LensHomescreenShortcut", true).addFlags(clear),
+            Intent.makeMainActivity(android.content.ComponentName("com.google.ar.lens", "com.google.vr.apps.ornament.app.lens.LensLauncherActivity"))
+                .addFlags(clear),
             Intent(Intent.ACTION_VIEW, Uri.parse("googleapp://lens")).setPackage(GOOGLE),
         )
-        for (i in tries) if (Launch.intent(context, i)) return
-        Launch.pkg(context, "com.google.ar.lens", GOOGLE)
+        for (i in tries) {
+            // só tenta o que existe no celular (evita "abrir" algo que fecha na hora)
+            val exists = i.component?.let { c ->
+                runCatching { context.packageManager.getActivityInfo(c, 0) }.isSuccess
+            } ?: (context.packageManager.queryIntentActivities(i, 0).isNotEmpty())
+            if (exists && Launch.intent(context, i)) return true
+        }
+        return Launch.pkg(context, "com.google.ar.lens")
+    }
+
+    /** Pesquisa no app do Google (cai no navegador se não der). Usado ao tocar num jogo. */
+    fun googleSearch(context: Context, query: String) {
+        Launch.intent(
+            context,
+            Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, query).setPackage(GOOGLE),
+        ) || Launch.intent(
+            context,
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(query))),
+        )
     }
 
     /** Claude: abre o app (a conversa nova fica a um toque). */

@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
     private var snapHome = false
     private var casaOpen by mutableStateOf(false)
     private var jogosOpen by mutableStateOf(false)
-    private val jogosRepo = JogosRepository()
+    private val jogosRepo: JogosRepository get() = (application as LauncherApp).jogos
     private var apps by mutableStateOf<List<AppEntry>>(emptyList())
     private var weather by mutableStateOf<WeatherState?>(null)
     private var mediaAccess by mutableStateOf(false)
@@ -204,7 +204,7 @@ class MainActivity : ComponentActivity() {
                     enter = slideInVertically(tween(260)) { it / 3 } + fadeIn(tween(200)),
                     exit = slideOutVertically(tween(220)) { it / 3 } + fadeOut(tween(180)),
                 ) {
-                    JogosSheet(jogosRepo) { jogosOpen = false }
+                    JogosSheet(jogosRepo, close = { jogosOpen = false }, openGame = { SystemActions.googleSearch(this@MainActivity, Jogos.searchQuery(it)) })
                 }
             }
         }
@@ -287,7 +287,7 @@ class MainActivity : ComponentActivity() {
         grantMedia = { grantMediaAccess() },
         search = { SystemActions.search(this) },
         voice = { SystemActions.voiceSearch(this) },
-        lens = { SystemActions.lens(this) },
+        lens = { if (!SystemActions.lens(this)) toast("Não consegui abrir o Google Lens neste celular") },
         openDrawer = { drawerOpen = true },
         notifications = { SystemActions.expandNotifications(this) },
         openJogos = { jogosOpen = true },

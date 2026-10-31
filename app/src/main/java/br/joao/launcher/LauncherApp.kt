@@ -35,6 +35,10 @@ class LauncherApp : Application() {
     lateinit var weather: WeatherRepository
         private set
 
+    /** Jogos do dia: fica no app (e não na tela) para não perder o que já carregou. */
+    lateinit var jogos: br.joao.launcher.data.JogosRepository
+        private set
+
     private val scope = MainScope()
 
     override fun onCreate() {
@@ -42,6 +46,11 @@ class LauncherApp : Application() {
         guardarErros()
         batteries = BatteryMonitor(this)
         weather = WeatherRepository(this)
+        jogos = br.joao.launcher.data.JogosRepository {
+            val cm = getSystemService(android.net.ConnectivityManager::class.java)
+            val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+            caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        }
         batteries.start()
         scope.launch {
             batteries.items.collect { LockWidget.updateAll(this@LauncherApp) }

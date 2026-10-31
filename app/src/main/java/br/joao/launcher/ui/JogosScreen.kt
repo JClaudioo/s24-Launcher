@@ -185,7 +185,7 @@ private fun resultadoSp(g: Game): String {
 // ------------------------------------------------------------------ tela Jogos
 
 @Composable
-fun JogosSheet(repo: JogosRepository, close: () -> Unit) {
+fun JogosSheet(repo: JogosRepository, close: () -> Unit, openGame: (Game) -> Unit) {
     var day by remember { mutableStateOf(Jogos.today()) }
     var data by remember { mutableStateOf(repo.cached(day)) }
     LaunchedEffect(day) {
@@ -240,15 +240,19 @@ fun JogosSheet(repo: JogosRepository, close: () -> Unit) {
                     }
                     if (data?.error == true) {
                         Spacer(Modifier.height(12.dp))
-                        Txt("Sem conexão: mostrando o que já tinha carregado.", 12.sp, color = Palette.InkMuted)
+                        Txt(
+                            if (games.isEmpty()) "Sem conexão. Os jogos aparecem quando a internet voltar."
+                            else "Sem conexão: mostrando o que já tinha carregado.",
+                            12.sp, color = Palette.InkMuted,
+                        )
                     }
                 }
             }
-            if (sp != null) item { Spacer(Modifier.height(18.dp)); PrioCard(sp) }
+            if (sp != null) item { Spacer(Modifier.height(18.dp)); PrioCard(sp, openGame) }
             items(sections, key = { it.first.name }) { (sport, list) ->
-                Section(sport, list)
+                Section(sport, list, openGame)
             }
-            if (data != null && games.isEmpty()) item {
+            if (data != null && data?.error != true && games.isEmpty()) item {
                 Txt(
                     "Nenhum jogo dos seus campeonatos neste dia.", 14.sp, color = Palette.InkSoft,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 30.dp),
@@ -282,7 +286,7 @@ private fun DayPill(d: LocalDate, isToday: Boolean, selected: Boolean, modifier:
 }
 
 @Composable
-private fun PrioCard(g: Game) {
+private fun PrioCard(g: Game, openGame: (Game) -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     val liveNow = g.state == GameState.LIVE
     Column(
@@ -292,6 +296,7 @@ private fun PrioCard(g: Game) {
             .clip(shape)
             .background(Brush.verticalGradient(listOf(Color(0x29E0352C), Color(0x0FE0352C))))
             .border(1.5.dp, Palette.Red.copy(alpha = 0.55f), shape)
+            .tap("Ver no Google") { openGame(g) }
             .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -359,7 +364,7 @@ private fun sideStyle(s: Side, g: Game, prio: Boolean = false): SideStyle {
 }
 
 @Composable
-private fun Section(sport: Sport, list: List<Game>) {
+private fun Section(sport: Sport, list: List<Game>, openGame: (Game) -> Unit) {
     val live = list.count { it.state == GameState.LIVE }
     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -373,13 +378,13 @@ private fun Section(sport: Sport, list: List<Game>) {
         }
         list.forEach { g ->
             Spacer(Modifier.height(10.dp))
-            GameCard(g)
+            GameCard(g, openGame)
         }
     }
 }
 
 @Composable
-private fun GameCard(g: Game) {
+private fun GameCard(g: Game, openGame: (Game) -> Unit) {
     val shape = RoundedCornerShape(18.dp)
     val liveNow = g.state == GameState.LIVE
     Box(
@@ -387,7 +392,8 @@ private fun GameCard(g: Game) {
             .fillMaxWidth()
             .clip(shape)
             .background(CardBg)
-            .border(1.dp, if (liveNow) Palette.Red.copy(alpha = 0.45f) else CardLine, shape),
+            .border(1.dp, if (liveNow) Palette.Red.copy(alpha = 0.45f) else CardLine, shape)
+            .tap("Ver no Google") { openGame(g) },
     ) {
         if (liveNow) {
             Box(Modifier.padding(top = 14.dp, bottom = 14.dp).width(3.dp).height(40.dp).clip(RoundedCornerShape(2.dp)).background(Palette.Red))
@@ -499,6 +505,8 @@ private fun Legend() {
             Txt("canal que você tem", 11.sp, color = Palette.InkMuted)
         }
         Spacer(Modifier.height(10.dp))
+        Txt("Toque num jogo para ver tudo dele no Google.", 10.5.sp, color = Faint)
+        Spacer(Modifier.height(4.dp))
         Txt("Placares: ESPN · Canais: Olhar Digital · A lista vira às 2h.", 10.5.sp, color = Faint)
     }
 }
