@@ -55,6 +55,10 @@ import br.joao.launcher.ui.DrawerActions
 import br.joao.launcher.ui.DrawerScreen
 import br.joao.launcher.ui.HomeActions
 import br.joao.launcher.ui.HomeScreen
+import br.joao.launcher.ui.JogosSheet
+import br.joao.launcher.data.Jogos
+import br.joao.launcher.data.JogosRepository
+import br.joao.launcher.data.SpAlerts
 import br.joao.launcher.widget.LockWidget
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -75,6 +79,8 @@ class MainActivity : ComponentActivity() {
     /** Voltou de tela apagada/outro app: vai direto para a tela inicial, sem animação. */
     private var snapHome = false
     private var casaOpen by mutableStateOf(false)
+    private var jogosOpen by mutableStateOf(false)
+    private val jogosRepo = JogosRepository()
     private var apps by mutableStateOf<List<AppEntry>>(emptyList())
     private var weather by mutableStateOf<WeatherState?>(null)
     private var mediaAccess by mutableStateOf(false)
@@ -82,6 +88,11 @@ class MainActivity : ComponentActivity() {
     private var lastWeather = 0L
 
     private val btPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        batteries.restart()
+    }
+
+    /** Primeira abertura: Bluetooth (baterias) e notificações (avisos do São Paulo) de uma vez. */
+    private val startPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         batteries.restart()
     }
 
@@ -101,9 +112,15 @@ class MainActivity : ComponentActivity() {
         casa = CasaClient(this)
         tv = TvHub(this)
 
-        if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-            btPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
-        }
+        val missing = listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS)
+            .filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) startPermissions.launch(missing.toTypedArray())
+
+        // Jogos: cada carga de hoje marca (ou atualiza) os avisos do jogo do São Paulo
+        SpAlerts.ensureChannel(this)
+        SpAlerts.scheduleDaily(this)
+        jogosRepo.onToday = { day -> SpAlerts.plan(this, day.games) }
+        if (intent?.getBooleanExtra(SpAlerts.EXTRA_OPEN_JOGOS, false) == true) jogosOpen = true
 
         setContent {
             var now by remember { mutableStateOf(LocalDateTime.now()) }
@@ -117,9 +134,19 @@ class MainActivity : ComponentActivity() {
             val playing by media.state.collectAsState()
             val casaState by casa.state.collectAsState()
             val tvState by tv.state.collectAsState()
+            val jogosHoje by jogosRepo.state.collectAsState()
+            // Card Jogos: confere a cada 30 s se precisa buscar de novo (só busca de fato quando está velho:
+            // 45 s com jogo ao vivo, 10 min sem) e só com a tela inicial visível
+            LaunchedEffect(Unit) {
+                while (true) {
+                    if (resumed && !jogosOpen) runCatching { jogosRepo.load(Jogos.today()) }
+                    delay(30_000L)
+                }
+            }
 
             BackHandler(enabled = drawerOpen) { drawerOpen = false }
             BackHandler(enabled = casaOpen) { casaOpen = false }
+            BackHandler(enabled = jogosOpen) { jogosOpen = false }
 
             Box(Modifier.fillMaxSize()) {
                 Image(
@@ -155,6 +182,7 @@ class MainActivity : ComponentActivity() {
                             hasMediaAccess = mediaAccess,
                             batteries = battery,
                             casa = casaState,
+                            jogos = jogosHoje,
                             dock = dock,
                             actions = homeActions(),
                         )
@@ -169,6 +197,14 @@ class MainActivity : ComponentActivity() {
                     exit = slideOutVertically(tween(220)) { it / 3 } + fadeOut(tween(180)),
                 ) {
                     CasaSheet(casaState, playing, casaActions(), tvState, tvActions())
+                }
+                // Tela Jogos: abre pelo card da tela inicial ou pela notificação do São Paulo
+                AnimatedVisibility(
+                    visible = jogosOpen,
+                    enter = slideInVertically(tween(260)) { it / 3 } + fadeIn(tween(200)),
+                    exit = slideOutVertically(tween(220)) { it / 3 } + fadeOut(tween(180)),
+                ) {
+                    JogosSheet(jogosRepo) { jogosOpen = false }
                 }
             }
         }
@@ -193,6 +229,7 @@ class MainActivity : ComponentActivity() {
         snapHome = true
         drawerOpen = false
         casaOpen = false
+        jogosOpen = false
         casa.stop()
         tv.stop()
     }
@@ -207,6 +244,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         drawerOpen = false
         casaOpen = false
+        jogosOpen = intent.getBooleanExtra(SpAlerts.EXTRA_OPEN_JOGOS, false)
     }
 
     private fun refreshWeather() {
@@ -252,6 +290,8 @@ class MainActivity : ComponentActivity() {
         lens = { SystemActions.lens(this) },
         openDrawer = { drawerOpen = true },
         notifications = { SystemActions.expandNotifications(this) },
+        openJogos = { jogosOpen = true },
+        claude = { SystemActions.claude(this) },
         openWeather = { Launch.pkg(this, "com.sec.android.daemonapp", "com.google.android.googlequicksearchbox") },
         casaNight = {
             window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)

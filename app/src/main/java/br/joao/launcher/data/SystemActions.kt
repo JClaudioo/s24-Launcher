@@ -35,9 +35,27 @@ object SystemActions {
             Launch.pkg(context, GOOGLE)
     }
 
+    /**
+     * Google Lens. O atalho antigo ("googleapp://lens") abria o app do Google sem a câmera;
+     * agora tenta primeiro a tela do Lens que os launchers usam, depois as outras.
+     */
     fun lens(context: Context) {
-        Launch.intent(context, Intent(Intent.ACTION_VIEW, Uri.parse("googleapp://lens")).setPackage(GOOGLE)) ||
-            Launch.pkg(context, "com.google.ar.lens", GOOGLE)
+        val tries = listOf(
+            Intent(Intent.ACTION_MAIN)
+                .setComponent(android.content.ComponentName(GOOGLE, "com.google.android.apps.search.lens.LensExportedActivity"))
+                .putExtra("LensHomescreenShortcut", true)
+                .putExtra("lens_activity_launch_source", "home_screen_widget"),
+            Intent(Intent.ACTION_VIEW, Uri.parse("google://lens")).setPackage(GOOGLE),
+            Intent(Intent.ACTION_VIEW, Uri.parse("googleapp://lens")).setPackage(GOOGLE),
+        )
+        for (i in tries) if (Launch.intent(context, i)) return
+        Launch.pkg(context, "com.google.ar.lens", GOOGLE)
+    }
+
+    /** Claude: abre o app (a conversa nova fica a um toque). */
+    fun claude(context: Context) {
+        Launch.pkg(context, "com.anthropic.claude") ||
+            Launch.intent(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://claude.ai/new")))
     }
 
     fun notificationAccessSettings(context: Context) {

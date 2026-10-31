@@ -204,6 +204,33 @@ object Glyphs {
             p(circle(6f, 12f, 1.6f)), p(circle(12f, 12f, 1.6f), red = true), p(circle(18f, 12f, 1.6f)),
             p(circle(6f, 18f, 1.6f)), p(circle(12f, 18f, 1.6f)), p(circle(18f, 18f, 1.6f)),
         ),
+        // Atalho do Claude: balão com o asterisco vermelho
+        "claude" to listOf(
+            p("M12 3.5a8.5 8.5 0 0 0-7.4 12.7L3.5 20.5l4.4-1.1A8.5 8.5 0 1 0 12 3.5z"),
+            p("M12 8v8M8 12h8M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6", red = true),
+        ),
+        // Jogos
+        "star" to listOf(p("M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z", red = true, fill = true)),
+        "ball" to listOf(p(circle(12f, 12f, 8.5f)), p("M12 8.2l3.3 2.4-1.3 3.9h-4l-1.3-3.9z", red = true)),
+        "sp_fut" to listOf(
+            p(circle(12f, 12f, 8.5f)),
+            p("M12 8.2l3.3 2.4-1.3 3.9h-4l-1.3-3.9z", red = true),
+            p("M12 3.5v4.7M15.3 10.6l4.2-1.4M14 14.5l2.6 3.6M10 14.5l-2.6 3.6M8.7 10.6L4.5 9.2"),
+        ),
+        "sp_f1" to listOf(p("M5 21V4M5 4.5h13l-2.5 4 2.5 4H5"), p("M9 4.5v8M13 4.5v8M5 8.5h13", red = true)),
+        "sp_bask" to listOf(
+            p(circle(12f, 12f, 8.5f)), p("M3.5 12h17M12 3.5v17"),
+            p("M6 6a9 9 0 0 1 0 12M18 6a9 9 0 0 0 0 12", red = true),
+        ),
+        "sp_tenis" to listOf(p(circle(12f, 12f, 8.5f)), p("M5.5 6.5a8.5 8.5 0 0 1 0 11M18.5 6.5a8.5 8.5 0 0 0 0 11", red = true)),
+        "sp_nfl" to listOf(
+            p("M4 20C4 11 11 4 20 4c0 9-7 16-16 16z"),
+            p("M9.5 14.5l5-5M10.5 11.5l2 2M12.5 9.5l2 2", red = true),
+        ),
+        "sp_mlb" to listOf(
+            p(circle(12f, 12f, 8.5f)),
+            p("M7 5.5c2 2 2 11 0 13M17 5.5c-2 2-2 11 0 13", red = true),
+        ),
     )
 
     private val cache = HashMap<String, Path>()

@@ -72,6 +72,8 @@ class HomeActions(
     val openCasa: () -> Unit,
     /** Toque longo no widget Casa: modo noturno do Echo (3.2). */
     val casaNight: () -> Unit,
+    val openJogos: () -> Unit,
+    val claude: () -> Unit,
 )
 
 private val ptBR = Locale("pt", "BR")
@@ -117,6 +119,7 @@ fun HomeScreen(
     hasMediaAccess: Boolean,
     batteries: List<BatteryItem>,
     casa: CasaState?,
+    jogos: br.joao.launcher.data.JogosDay?,
     dock: List<DockItem>,
     actions: HomeActions,
 ) {
@@ -144,7 +147,7 @@ fun HomeScreen(
         ) {
             Spacer(Modifier.height(14.dp))
             ClockWeather(now, weather, actions.openWeather)
-            Spacer(Modifier.height(30.dp))
+            Spacer(Modifier.height(26.dp))
             MusicPlayer(music, hasMediaAccess, actions)
             Spacer(Modifier.height(26.dp))
             // Baterias à esquerda e, ao lado, o widget Casa (Echo Show)
@@ -154,11 +157,26 @@ fun HomeScreen(
                 CasaWidget(casa, actions.openCasa, actions.casaNight, Modifier.weight(1f))
             }
             Spacer(Modifier.weight(1f))
+            JogosCard(jogos, actions.openJogos)
+            Spacer(Modifier.height(12.dp))
             PageDots(current = 0, onOther = actions.openDrawer)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Dock(dock)
             Spacer(Modifier.height(14.dp))
-            SearchPill(actions)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Atalho do Claude, à esquerda da pesquisa
+                Box(
+                    Modifier
+                        .size(54.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xEB0A0A0C))
+                        .border(1.5.dp, Palette.Red, CircleShape)
+                        .tap("Abrir o Claude", actions.claude),
+                    contentAlignment = Alignment.Center,
+                ) { Glyph("claude", 25.dp) }
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.weight(1f)) { SearchPill(actions) }
+            }
             Spacer(Modifier.height(14.dp))
         }
     }
@@ -193,24 +211,12 @@ private fun ClockWeather(now: LocalDateTime, weather: WeatherState?, onWeather: 
                         Txt(weather.city, 11.5.sp, weight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(2.dp))
-                    Txt(weather.note, 11.sp, color = Palette.InkMuted)
-                }
-            }
-        }
-        if (weather != null && weather.days.isNotEmpty()) {
-            Spacer(Modifier.height(14.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Rule))
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth()) {
-                weather.days.forEach { d ->
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        Txt(d.label, 11.sp, family = Fonts.Tech, weight = FontWeight.SemiBold, color = Palette.InkMuted, letterSpacing = 1.sp)
-                        Spacer(Modifier.width(5.dp))
-                        Glyph(d.glyph, 15.dp)
-                        Spacer(Modifier.width(5.dp))
-                        Txt("${d.max}°", 11.5.sp, weight = FontWeight.Bold)
-                        Txt("/${d.min}°", 11.5.sp, color = Palette.InkMuted)
-                    }
+                    // só o clima de agora (sem a previsão dos próximos dias); a máxima e a mínima de hoje vão na frase
+                    val hoje = weather.days.firstOrNull()
+                    Txt(
+                        if (hoje != null) "${weather.note} · ${hoje.max}°/${hoje.min}°" else weather.note,
+                        11.sp, color = Palette.InkMuted,
+                    )
                 }
             }
         }
@@ -230,38 +236,49 @@ private fun MusicPlayer(music: NowPlaying?, hasAccess: Boolean, actions: HomeAct
     val playing = music?.playing == true
 
     Column(Modifier.fillMaxWidth()) {
+        // Capa do álbum no lugar do botão redondo e da linha vermelha; título e artista ao lado
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
-                    .size(60.dp)
-                    .clip(CircleShape)
-                    .border(1.5.dp, Palette.Ink, CircleShape)
-                    .tap(if (playing) "Pausar" else "Tocar") {
-                        if (!hasAccess) actions.grantMedia()
-                        else if (music == null) actions.openMusic()
-                        else actions.playPause()
+                    .size(78.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF16171A))
+                    .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(14.dp))
+                    .tap(if (music == null) "Abrir o app de música" else "Abrir ${music.app}") {
+                        if (!hasAccess) actions.grantMedia() else actions.openMusic()
                     },
                 contentAlignment = Alignment.Center,
-            ) { Glyph(if (playing) "pause" else "play", 24.dp) }
-            Spacer(Modifier.width(16.dp))
-            Wave(Modifier.weight(1f).height(52.dp))
-        }
-        Spacer(Modifier.height(14.dp))
-        when {
-            !hasAccess -> {
-                Txt("Toque para mostrar a música aqui", 16.sp, weight = FontWeight.Bold, modifier = Modifier.tap(onClick = actions.grantMedia))
-                Txt("Permita o acesso a notificações do Launcher S24", 12.5.sp, color = Palette.InkMuted)
+            ) {
+                val art = music?.art
+                if (art != null) {
+                    androidx.compose.foundation.Image(
+                        art, null, Modifier.fillMaxSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    )
+                } else {
+                    Glyph("music", 30.dp, tint = Palette.InkMuted)
+                }
             }
-            music == null -> {
-                Txt("Nada tocando", 17.sp, weight = FontWeight.Bold)
-                Txt("Toque no play para abrir o YouTube Music", 12.5.sp, color = Palette.InkMuted)
-            }
-            else -> {
-                Txt(music.title, 17.sp, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.tap(onClick = actions.openMusic))
-                Txt(
-                    listOf(music.artist, music.app).filter { it.isNotBlank() }.joinToString(" · "),
-                    12.5.sp, color = Palette.InkMuted, maxLines = 1,
-                )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                when {
+                    !hasAccess -> {
+                        Txt("Toque para mostrar a música aqui", 16.sp, weight = FontWeight.Bold, modifier = Modifier.tap(onClick = actions.grantMedia))
+                        Txt("Permita o acesso a notificações do Launcher S24", 12.5.sp, color = Palette.InkMuted)
+                    }
+                    music == null -> {
+                        Txt("Nada tocando", 17.sp, weight = FontWeight.Bold)
+                        Txt("Toque na capa para abrir o YouTube Music", 12.5.sp, color = Palette.InkMuted)
+                    }
+                    else -> {
+                        Txt(music.title, 17.sp, weight = FontWeight.Bold, maxLines = 2, modifier = Modifier.tap(onClick = actions.openMusic))
+                        Spacer(Modifier.height(3.dp))
+                        Txt(
+                            listOf(music.artist, music.app).filter { it.isNotBlank() }.joinToString(" · "),
+                            12.5.sp, color = Palette.InkMuted, maxLines = 1,
+                        )
+                    }
+                }
             }
         }
         if (music != null && hasAccess) {
@@ -297,21 +314,6 @@ private fun MusicPlayer(music: NowPlaying?, hasAccess: Boolean, actions: HomeAct
 private fun IconButtonish(glyph: String, label: String, onClick: () -> Unit) {
     Box(Modifier.size(44.dp, 40.dp).tap(label, onClick), contentAlignment = Alignment.Center) {
         Glyph(glyph, 20.dp)
-    }
-}
-
-@Composable
-private fun Wave(modifier: Modifier) {
-    Canvas(modifier) {
-        val sx = size.width / 250f
-        val sy = size.height / 52f
-        val pts = listOf(0f to 32f, 18f to 32f, 30f to 10f, 44f to 44f, 58f to 6f, 72f to 38f, 86f to 18f, 98f to 32f)
-        val path = Path().apply {
-            moveTo(pts[0].first * sx, pts[0].second * sy)
-            pts.drop(1).forEach { (x, y) -> lineTo(x * sx, y * sy) }
-        }
-        drawPath(path, Palette.Red, style = Stroke(width = 1.8.dp.toPx(), join = StrokeJoin.Round))
-        drawLine(Palette.Ink, Offset(98f * sx, 32f * sy), Offset(size.width, 32f * sy), strokeWidth = 1.6.dp.toPx())
     }
 }
 

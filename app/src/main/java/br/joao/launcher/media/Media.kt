@@ -3,6 +3,7 @@ package br.joao.launcher.media
 import android.content.ComponentName
 import android.content.Context
 import android.media.MediaMetadata
+import androidx.compose.ui.graphics.asImageBitmap
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
@@ -29,6 +30,8 @@ data class NowPlaying(
     private val updatedAt: Long,
     private val speed: Float,
     val canLike: Boolean,
+    /** Capa do álbum que o app de música manda junto (pode não vir). */
+    val art: androidx.compose.ui.graphics.ImageBitmap? = null,
 ) {
     fun positionNow(): Long {
         if (!playing) return positionMs
@@ -115,7 +118,31 @@ class MediaMonitor(private val context: Context) {
             updatedAt = ps?.lastPositionUpdateTime ?: SystemClock.elapsedRealtime(),
             speed = ps?.playbackSpeed ?: 1f,
             canLike = likeAction(ps) != null,
+            art = artOf(md),
         )
+    }
+
+    /** Reaproveita a mesma imagem enquanto a música não muda (o player manda o estado várias vezes). */
+    private var lastArtKey: String? = null
+    private var lastArt: androidx.compose.ui.graphics.ImageBitmap? = null
+
+    private fun artOf(md: MediaMetadata): androidx.compose.ui.graphics.ImageBitmap? {
+        val key = (md.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "") + "|" + (md.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: "")
+        val bmp = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        if (bmp == null) {
+            // a capa às vezes chega um instante depois do título
+            return if (key == lastArtKey) lastArt else null
+        }
+        if (key == lastArtKey && lastArt != null && lastArt!!.width == bmp.width) return lastArt
+        val img = runCatching {
+            val small = if (bmp.width > 360) android.graphics.Bitmap.createScaledBitmap(bmp, 360, 360 * bmp.height / bmp.width, true) else bmp
+            small.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+        }.getOrNull()?.asImageBitmap()
+        lastArtKey = key
+        lastArt = img
+        return img
     }
 
     private fun likeAction(ps: PlaybackState?): PlaybackState.CustomAction? =

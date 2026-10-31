@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <queries>
         <intent>
@@ -58,6 +59,11 @@
         <!-- "Desligar a TV em…": hora marcada para desligar a TV LG -->
         <receiver
             android:name=".data.TvSleepReceiver"
+            android:exported="false" />
+
+        <!-- Jogos: alarmes dos avisos do São Paulo (procura às 9h e placar durante o jogo) -->
+        <receiver
+            android:name=".data.SpAlertReceiver"
             android:exported="false" />
 
         <service
