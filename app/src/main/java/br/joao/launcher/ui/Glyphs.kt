@@ -209,6 +209,13 @@ object Glyphs {
             p("M12 3.5a8.5 8.5 0 0 0-7.4 12.7L3.5 20.5l4.4-1.1A8.5 8.5 0 1 0 12 3.5z"),
             p("M12 8v8M8 12h8M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6", red = true),
         ),
+        // Sininho (seguir um jogo): apagado e ativo
+        "sino" to listOf(p("M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"), p("M10 20.5a2 2 0 0 0 4 0")),
+        "sino_on" to listOf(
+            p("M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z", fill = true),
+            p("M10 20.5a2 2 0 0 0 4 0"),
+            p("M3.5 8.5a8 8 0 0 1 2.5-4.5M20.5 8.5a8 8 0 0 0-2.5-4.5", red = true),
+        ),
         // Jogos
         "star" to listOf(p("M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z", red = true, fill = true)),
         "ball" to listOf(p(circle(12f, 12f, 8.5f)), p("M12 8.2l3.3 2.4-1.3 3.9h-4l-1.3-3.9z", red = true)),

@@ -135,6 +135,29 @@ object SpAlerts {
         }
     }
 
+    /** Aviso de um jogo seguido pelo sininho (fora o São Paulo, que já tem os avisos acima). */
+    fun postSeguido(ctx: Context, gameId: String, title: String, text: String) {
+        if (ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (nm.getNotificationChannel("jogos_seguidos") == null) {
+            nm.createNotificationChannel(NotificationChannel("jogos_seguidos", "Jogos seguidos", NotificationManager.IMPORTANCE_HIGH))
+        }
+        val open = PendingIntent.getActivity(
+            ctx, 7201, Intent(ctx, MainActivity::class.java).putExtra(EXTRA_OPEN_JOGOS, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val n = android.app.Notification.Builder(ctx, "jogos_seguidos")
+            .setSmallIcon(R.drawable.ic_app)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setColor(Color.rgb(0xE0, 0x35, 0x2C))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        nm.notify(7400 + (gameId.hashCode() and 0xFF), n)
+    }
+
     private fun post(ctx: Context, id: Int, title: String, text: String) {
         if (ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         ensureChannel(ctx)

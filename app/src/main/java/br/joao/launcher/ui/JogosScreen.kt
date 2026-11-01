@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -185,7 +186,29 @@ private fun resultadoSp(g: Game): String {
 // ------------------------------------------------------------------ tela Jogos
 
 @Composable
-fun JogosSheet(repo: JogosRepository, close: () -> Unit, openGame: (Game) -> Unit) {
+fun JogosSheet(repo: JogosRepository, seguidos: br.joao.launcher.data.Seguidos, close: () -> Unit, openGame: (Game) -> Unit) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalSeguidos provides seguidos) {
+        JogosSheetConteudo(repo, close, openGame)
+    }
+}
+
+/** Sininho dos jogos (seguir = avisos e placar na ilha da câmera). */
+val LocalSeguidos = androidx.compose.runtime.staticCompositionLocalOf<br.joao.launcher.data.Seguidos?> { null }
+
+@Composable
+private fun Sino(g: Game) {
+    val seg = LocalSeguidos.current ?: return
+    val ids by seg.ids.collectAsState()
+    val on = ids.let { seg.segue(g) }
+    Box(
+        Modifier.size(34.dp).clip(CircleShape).background(if (on) Palette.Red.copy(alpha = 0.18f) else Color.Transparent)
+            .tap(if (on) "Parar de seguir este jogo" else "Seguir este jogo") { seg.alternar(g) },
+        contentAlignment = Alignment.Center,
+    ) { Glyph(if (on) "sino_on" else "sino", 17.dp, tint = if (on) Palette.Red else Faint) }
+}
+
+@Composable
+private fun JogosSheetConteudo(repo: JogosRepository, close: () -> Unit, openGame: (Game) -> Unit) {
     var day by remember { mutableStateOf(Jogos.today()) }
     var data by remember { mutableStateOf(repo.cached(day)) }
     LaunchedEffect(day) {
@@ -197,7 +220,12 @@ fun JogosSheet(repo: JogosRepository, close: () -> Unit, openGame: (Game) -> Uni
         }
     }
     val today = Jogos.today()
-    val games = data?.games.orEmpty()
+    val allGames = data?.games.orEmpty()
+    val liveTotal = allGames.count { it.state == GameState.LIVE }
+    // "Ao vivo": vale junto com o esporte escolhido; sem jogo rolando, desliga sozinho
+    var soVivo by remember { mutableStateOf(false) }
+    val vivoOn = soVivo && liveTotal > 0
+    val games = if (vivoOn) allGames.filter { it.state == GameState.LIVE } else allGames
     val sp = games.firstOrNull { it.isSaoPaulo }
     val others = games.filter { it !== sp }
     val allSections = Sport.entries.mapNotNull { s -> others.filter { it.sport == s }.takeIf { it.isNotEmpty() }?.let { s to it } }
@@ -244,9 +272,9 @@ fun JogosSheet(repo: JogosRepository, close: () -> Unit, openGame: (Game) -> Uni
                             DayPill(d, i == 0, d == day, Modifier.weight(1f)) { day = d }
                         }
                     }
-                    if (present.size > 1) {
+                    if (present.size > 1 || liveTotal > 0) {
                         Spacer(Modifier.height(14.dp))
-                        SportChips(games, present, f) { filtro = it }
+                        SportChips(games, present, f, liveTotal, vivoOn, { soVivo = !soVivo }) { filtro = it }
                     }
                     if (data?.error == true) {
                         Spacer(Modifier.height(12.dp))
@@ -264,7 +292,7 @@ fun JogosSheet(repo: JogosRepository, close: () -> Unit, openGame: (Game) -> Uni
             }
             if (data != null && data?.error != true && games.isEmpty()) item {
                 Txt(
-                    "Nenhum jogo dos seus campeonatos neste dia.", 14.sp, color = Palette.InkSoft,
+                    if (vivoOn) "Nenhum jogo ao vivo agora." else "Nenhum jogo dos seus campeonatos neste dia.", 14.sp, color = Palette.InkSoft,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 30.dp),
                 )
             }
@@ -280,11 +308,35 @@ private val chipName = mapOf(
 
 /** Chips do filtro: Todos + cada esporte com jogo no dia (desliza para o lado). */
 @Composable
-private fun SportChips(games: List<Game>, present: List<Sport>, selected: Sport?, pick: (Sport?) -> Unit) {
+private fun SportChips(
+    games: List<Game>, present: List<Sport>, selected: Sport?,
+    liveTotal: Int, aoVivo: Boolean, toggleVivo: () -> Unit, pick: (Sport?) -> Unit,
+) {
     androidx.compose.foundation.lazy.LazyRow(
         Modifier.padding(start = 0.dp).fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (liveTotal > 0) {
+            item {
+                // "Ao vivo" (ponto vermelho): mostra só o que está rolando, em Todos ou no esporte escolhido
+                val shape = RoundedCornerShape(20.dp)
+                Row(
+                    Modifier.height(40.dp).clip(shape)
+                        .background(if (aoVivo) Palette.Red else Color(0x0DF4F6F8))
+                        .border(1.dp, if (aoVivo) Palette.Red else Palette.Red.copy(alpha = 0.5f), shape)
+                        .tap("Só ao vivo", toggleVivo).padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (aoVivo) Color(0xFF0B0C0E) else Palette.Red))
+                    Spacer(Modifier.width(7.dp))
+                    Txt("Ao vivo", 13.sp, weight = FontWeight.Bold, color = if (aoVivo) Color(0xFF0B0C0E) else Palette.Ink)
+                    Spacer(Modifier.width(6.dp))
+                    Txt(liveTotal.toString(), 11.sp, weight = FontWeight.ExtraBold, color = if (aoVivo) Color(0x8C0B0C0E) else Palette.Red)
+                }
+            }
+            item { Box(Modifier.width(1.dp).height(20.dp).background(Color(0x2EF4F6F8))) }
+        }
         item {
             SportChip("all", "Todos", games.size, games.any { it.state == GameState.LIVE }, selected == null) { pick(null) }
         }
@@ -365,7 +417,9 @@ private fun PrioCard(g: Game, openGame: (Game) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Glyph("star", 14.dp)
             Spacer(Modifier.width(7.dp))
-            Txt("SEU TIME · ${g.comp.uppercase(ptBR)}", 12.sp, family = Fonts.Tech, weight = FontWeight.SemiBold, letterSpacing = 1.5.sp, maxLines = 1)
+            Txt("SEU TIME · ${g.comp.uppercase(ptBR)}", 12.sp, family = Fonts.Tech, weight = FontWeight.SemiBold, letterSpacing = 1.5.sp, maxLines = 1,
+                modifier = Modifier.weight(1f))
+            Sino(g)
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -487,6 +541,8 @@ private fun GameCard(g: Game, openGame: (Game) -> Unit) {
                         GameSide(g.b, g)
                     }
                 }
+                Spacer(Modifier.width(4.dp))
+                Sino(g)
             }
             Column(Modifier.padding(start = 62.dp, top = 9.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Txt(g.comp, 11.5.sp, color = Palette.InkMuted, maxLines = 1)

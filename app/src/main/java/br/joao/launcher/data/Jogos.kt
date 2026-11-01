@@ -186,7 +186,9 @@ object Jogos {
             val partial = results.any { it.isFailure }
             val page = channels.await()
             // canais: o FlashScore já manda os do Brasil; os outros vêm da agenda do Olhar Digital
-            val withTv = if (page == null) games else games.map { if (it.channels.isEmpty()) it.copy(channels = findChannels(page, it)) else it }
+            val withTv = (if (page == null) games else games.map { if (it.channels.isEmpty()) it.copy(channels = findChannels(page, it)) else it })
+                // Superliga sem canal: todos os jogos passam no VBTV (streaming da CBV)
+                .map { if (it.channels.isEmpty() && it.sport == Sport.VOLEI && it.comp.startsWith("Superliga")) it.copy(channels = listOf("VBTV")) else it }
             JogosDay(date, withTv.sortedBy { it.start }, System.currentTimeMillis(), failed, partial)
         }
     }
@@ -470,6 +472,16 @@ class JogosRepository(private val online: () -> Boolean = { true }) {
             d.games.any { it.state == GameState.PRE && it.start.isBefore(ZonedDateTime.now(Jogos.zone).plusMinutes(2)) }
         val age = System.currentTimeMillis() - d.at
         return age > (if (live) 45_000L else 10 * 60_000L) || d.error
+    }
+
+    /** A ilha atualiza só as ligas dos jogos seguidos: troca esses jogos na lista do dia. */
+    fun patch(date: LocalDate, fresh: List<Game>) {
+        val d = cache[date] ?: return
+        if (fresh.isEmpty()) return
+        val byId = fresh.associateBy { it.id }
+        val novo = d.copy(games = d.games.map { g -> byId[g.id]?.let { f -> f.copy(channels = f.channels.ifEmpty { g.channels }) } ?: g })
+        cache[date] = novo
+        if (date == Jogos.today()) _state.value = novo
     }
 
     suspend fun load(date: LocalDate, force: Boolean = false): JogosDay? {

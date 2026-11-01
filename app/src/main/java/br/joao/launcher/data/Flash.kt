@@ -54,7 +54,11 @@ object Flash {
         var name = za.substringAfter(":").trim()
         val women = name.endsWith(" Women")
         name = name.removeSuffix(" Women").trim()
-        if (country == "BRAZIL" && name.startsWith("Superliga")) return if (women) "Superliga Feminina" else "Superliga Masculina"
+        if (country == "BRAZIL" && name.contains("Superliga", ignoreCase = true)) {
+            val fase = name.substringAfter(" - ", "").trim()
+            val base = if (women || za.contains("Women", ignoreCase = true)) "Superliga Feminina" else "Superliga Masculina"
+            return if (fase.isNotBlank()) "$base · $fase" else base
+        }
         name = name.replace("Nations League", "Liga das Nações").replace("World Championship", "Mundial")
             .replace("Olympic Games", "Olimpíadas")
         return if (women) "$name · Feminino" else name

@@ -204,7 +204,7 @@ class MainActivity : ComponentActivity() {
                     enter = slideInVertically(tween(260)) { it / 3 } + fadeIn(tween(200)),
                     exit = slideOutVertically(tween(220)) { it / 3 } + fadeOut(tween(180)),
                 ) {
-                    JogosSheet(jogosRepo, close = { jogosOpen = false }, openGame = { SystemActions.googleSearch(this@MainActivity, Jogos.searchQuery(it)) })
+                    JogosSheet(jogosRepo, (application as LauncherApp).seguidos, close = { jogosOpen = false }, openGame = { SystemActions.googleSearch(this@MainActivity, Jogos.searchQuery(it)) })
                 }
             }
         }
