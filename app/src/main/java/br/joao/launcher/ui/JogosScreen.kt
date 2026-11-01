@@ -200,8 +200,14 @@ fun JogosSheet(repo: JogosRepository, close: () -> Unit, openGame: (Game) -> Uni
     val games = data?.games.orEmpty()
     val sp = games.firstOrNull { it.isSaoPaulo }
     val others = games.filter { it !== sp }
-    val sections = Sport.entries.mapNotNull { s -> others.filter { it.sport == s }.takeIf { it.isNotEmpty() }?.let { s to it } }
+    val allSections = Sport.entries.mapNotNull { s -> others.filter { it.sport == s }.takeIf { it.isNotEmpty() }?.let { s to it } }
     val live = games.count { it.state == GameState.LIVE }
+    // Filtro por esporte (null = Todos); se o esporte escolhido não tem jogo no dia, volta para Todos
+    var filtro by remember { mutableStateOf<Sport?>(null) }
+    val present = Sport.entries.filter { s -> games.any { it.sport == s } }
+    val f = filtro?.takeIf { it in present }
+    val sections = if (f == null) allSections else allSections.filter { it.first == f }
+    val showSp = sp != null && (f == null || f == Sport.FUTEBOL)
 
     Box(Modifier.fillMaxSize().background(Color(0xFF050506))) {
         LazyColumn(
@@ -238,6 +244,10 @@ fun JogosSheet(repo: JogosRepository, close: () -> Unit, openGame: (Game) -> Uni
                             DayPill(d, i == 0, d == day, Modifier.weight(1f)) { day = d }
                         }
                     }
+                    if (present.size > 1) {
+                        Spacer(Modifier.height(14.dp))
+                        SportChips(games, present, f) { filtro = it }
+                    }
                     if (data?.error == true) {
                         Spacer(Modifier.height(12.dp))
                         Txt(
@@ -248,7 +258,7 @@ fun JogosSheet(repo: JogosRepository, close: () -> Unit, openGame: (Game) -> Uni
                     }
                 }
             }
-            if (sp != null) item { Spacer(Modifier.height(18.dp)); PrioCard(sp, openGame) }
+            if (showSp && sp != null) item { Spacer(Modifier.height(18.dp)); PrioCard(sp, openGame) }
             items(sections, key = { it.first.name }) { (sport, list) ->
                 Section(sport, list, openGame)
             }
@@ -260,6 +270,59 @@ fun JogosSheet(repo: JogosRepository, close: () -> Unit, openGame: (Game) -> Uni
             }
             item { Legend() }
         }
+    }
+}
+
+private val chipName = mapOf(
+    Sport.FUTEBOL to "Futebol", Sport.F1 to "Fórmula 1", Sport.NBA to "Basquete", Sport.NFL to "NFL", Sport.MLB to "MLB",
+    Sport.TENIS to "Tênis", Sport.VOLEI to "Vôlei", Sport.PRAIA to "Vôlei de praia", Sport.MESA to "Tênis de mesa",
+)
+
+/** Chips do filtro: Todos + cada esporte com jogo no dia (desliza para o lado). */
+@Composable
+private fun SportChips(games: List<Game>, present: List<Sport>, selected: Sport?, pick: (Sport?) -> Unit) {
+    androidx.compose.foundation.lazy.LazyRow(
+        Modifier.padding(start = 0.dp).fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            SportChip("all", "Todos", games.size, games.any { it.state == GameState.LIVE }, selected == null) { pick(null) }
+        }
+        items(present, key = { it.name }) { s ->
+            val list = games.filter { it.sport == s }
+            SportChip(s.glyph, chipName[s] ?: s.label, list.size, list.any { it.state == GameState.LIVE }, selected == s) { pick(s) }
+        }
+    }
+}
+
+@Composable
+private fun SportChip(glyph: String, name: String, count: Int, live: Boolean, on: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        Modifier
+            .height(40.dp)
+            .clip(shape)
+            .background(if (on) Palette.Ink else Color(0x0DF4F6F8))
+            .border(1.dp, if (on) Palette.Ink else Color(0x24F4F6F8), shape)
+            .tap(name, onClick)
+            .padding(start = 7.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(26.dp).clip(CircleShape).background(if (on) Color(0xFF0B0C0E) else Color(0xE60A0A0C)),
+            contentAlignment = Alignment.Center,
+        ) { Glyph(glyph, 16.dp) }
+        Spacer(Modifier.width(7.dp))
+        Txt(name, 13.sp, weight = FontWeight.Bold, color = if (on) Color(0xFF0B0C0E) else Palette.Ink, maxLines = 1)
+        Spacer(Modifier.width(6.dp))
+        Txt(
+            count.toString(), 11.sp, weight = FontWeight.ExtraBold,
+            color = when {
+                live -> Palette.Red
+                on -> Color(0x8C0B0C0E)
+                else -> Faint
+            },
+        )
     }
 }
 

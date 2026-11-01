@@ -32,6 +32,9 @@ enum class Sport(val label: String, val glyph: String) {
     NFL("NFL", "sp_nfl"),
     MLB("MLB", "sp_mlb"),
     TENIS("TÊNIS", "sp_tenis"),
+    VOLEI("VÔLEI", "sp_volei"),
+    PRAIA("VÔLEI DE PRAIA", "sp_praia"),
+    MESA("TÊNIS DE MESA", "sp_mesa"),
 }
 
 enum class GameState { PRE, LIVE, POST }
@@ -100,6 +103,10 @@ object Jogos {
         League("baseball/mlb", "MLB", Sport.MLB),
         League("tennis/atp", "ATP", Sport.TENIS),
         League("tennis/wta", "WTA", Sport.TENIS),
+        // FlashScore (a ESPN não tem): o número é o esporte no FlashScore
+        League("flash/12", "Vôlei", Sport.VOLEI),
+        League("flash/17", "Vôlei de praia", Sport.PRAIA),
+        League("flash/25", "Tênis de mesa", Sport.MESA),
     )
     val soccer get() = leagues.filter { it.sport == Sport.FUTEBOL }
 
@@ -152,6 +159,7 @@ object Jogos {
 
     /** Uma liga num dia. Lança exceção se a rede falhar. */
     fun fetchLeague(l: League, date: LocalDate): List<Game> {
+        if (l.path.startsWith("flash/")) return Flash.fetch(l, date)
         val json = JSONObject(get(espnUrl(l, date)))
         val events = json.optJSONArray("events") ?: return emptyList()
         val out = ArrayList<Game>()
@@ -177,7 +185,8 @@ object Jogos {
             val failed = results.all { it.isFailure }
             val partial = results.any { it.isFailure }
             val page = channels.await()
-            val withTv = if (page == null) games else games.map { it.copy(channels = findChannels(page, it)) }
+            // canais: o FlashScore já manda os do Brasil; os outros vêm da agenda do Olhar Digital
+            val withTv = if (page == null) games else games.map { if (it.channels.isEmpty()) it.copy(channels = findChannels(page, it)) else it }
             JogosDay(date, withTv.sortedBy { it.start }, System.currentTimeMillis(), failed, partial)
         }
     }
