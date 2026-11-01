@@ -12,6 +12,7 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -151,12 +152,15 @@ class IlhaService : AccessibilityService() {
         val h = alturaBarra()
         val meio = largura / 2
         val folga = dp(14)   // espaço em volta da câmera
+        // a pílula da esquerda não pode passar do relógio da barra ("18:00" ocupa uns 64 dp a partir da borda)
+        val maxEsq = ((meio - folga - dp(66)) / resources.displayMetrics.density).coerceAtLeast(60f).dp
 
         val esq = novaView {
             if (mostraEsq.value) ChipJogos(
                 jogos = jogosSeg.value.filter { it.state == GameState.LIVE },
                 indice = rodizio.value,
                 aviso = aviso.value,
+                maxLargura = maxEsq,
                 onClick = { abrirPainel("jogos") },
             )
         }

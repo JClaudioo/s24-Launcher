@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -53,17 +54,33 @@ private val Apagado = Color(0x73F4F6F8)
 
 private fun sigla(nome: String, abbr: String) = (abbr.ifBlank { nome.take(3) }).uppercase().take(4)
 
-/** Pílula da esquerda: placar do jogo seguido (rodízio) ou o aviso vermelho de gol/começo/fim. */
+/** Relógio da F1 em português: "Lap 41/71" → "V41", "In Progress" → "AO VIVO". */
+private fun relogioCurto(g: Game): String {
+    val c = g.clock
+    Regex("(?i)lap\\s*(\\d+)").find(c)?.let { return "V${it.groupValues[1]}" }
+    if (c.isBlank() || c.contains("progress", true) || c.length > 8) return "AO VIVO"
+    return c
+}
+
+/** "Mexico City GP" → "México"; "GP do México" → "México". */
+private fun gpCurto(nome: String): String = nome
+    .replace(Regex("(?i)grand prix|grande prêmio|\\bgp\\b|\\bdo\\b|\\bda\\b|\\bde\\b|\\bcity\\b"), "")
+    .replace("Mexico", "México").replace("Sao Paulo", "São Paulo").trim().replace(Regex("\\s+"), " ")
+
+/**
+ * Pílula da esquerda: placar do jogo seguido (rodízio) ou o aviso vermelho de gol/começo/fim.
+ * [maxLargura] = espaço entre o relógio da barra e a câmera (não pode passar disso).
+ */
 @Composable
-fun ChipJogos(jogos: List<Game>, indice: Int, aviso: Aviso?, onClick: () -> Unit) {
-    Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
+fun ChipJogos(jogos: List<Game>, indice: Int, aviso: Aviso?, maxLargura: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+    Box(Modifier.fillMaxHeight().widthIn(max = maxLargura), contentAlignment = Alignment.CenterEnd) {
         val shape = RoundedCornerShape(13.dp)
         if (aviso != null) {
             Row(
-                Modifier.height(26.dp).clip(shape).background(Palette.Red).tap("Ver os jogos seguidos", onClick).padding(horizontal = 10.dp),
+                Modifier.height(26.dp).clip(shape).background(Palette.Red).tap("Ver os jogos seguidos", onClick).padding(horizontal = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Txt(aviso.texto, 12.sp, weight = FontWeight.ExtraBold, color = Color(0xFF0B0C0E), maxLines = 1)
+                Txt(aviso.texto, 11.5.sp, weight = FontWeight.ExtraBold, color = Color(0xFF0B0C0E), maxLines = 1)
             }
             return@Box
         }
@@ -71,26 +88,32 @@ fun ChipJogos(jogos: List<Game>, indice: Int, aviso: Aviso?, onClick: () -> Unit
         val g = jogos[indice % jogos.size]
         Row(
             Modifier.height(26.dp).clip(shape).background(Preto).border(1.dp, Palette.Red.copy(alpha = 0.6f), shape)
-                .tap("Ver os jogos seguidos", onClick).padding(start = 4.dp, end = 9.dp),
+                .tap("Ver os jogos seguidos", onClick).padding(start = 4.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (g.isEvent) {
                 Spacer(Modifier.width(4.dp))
-                Txt("F1", 12.sp, weight = FontWeight.ExtraBold, color = Palette.Red)
-                Spacer(Modifier.width(5.dp))
-                Txt(g.a.name.removePrefix("GP "), 12.sp, weight = FontWeight.Bold, maxLines = 1)
+                Txt("F1", 11.5.sp, weight = FontWeight.ExtraBold, color = Palette.Red)
+                Spacer(Modifier.width(4.dp))
+                Txt(gpCurto(g.a.name), 11.5.sp, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
             } else {
-                Escudo(g.a.logo, sigla(g.a.name, g.a.abbr), 18.dp)
-                Spacer(Modifier.width(5.dp))
-                Txt("${g.a.score.ifBlank { "0" }}–${g.b.score.ifBlank { "0" }}", 13.sp, family = Fonts.Display, weight = FontWeight.Black)
-                Spacer(Modifier.width(5.dp))
-                Escudo(g.b.logo, sigla(g.b.name, g.b.abbr), 18.dp)
+                Escudo(g.a.logo, sigla(g.a.name, g.a.abbr), 16.dp)
+                Spacer(Modifier.width(4.dp))
+                Txt("${g.a.score.ifBlank { "0" }}–${g.b.score.ifBlank { "0" }}", 12.5.sp, family = Fonts.Display, weight = FontWeight.Black,
+                    maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                Spacer(Modifier.width(4.dp))
+                Escudo(g.b.logo, sigla(g.b.name, g.b.abbr), 16.dp)
             }
-            Spacer(Modifier.width(6.dp))
-            Txt(g.clock.ifBlank { "AO VIVO" }, 11.5.sp, weight = FontWeight.ExtraBold, color = Palette.Red, maxLines = 1)
+            Spacer(Modifier.width(5.dp))
+            Txt(relogioCurto(g), 11.sp, weight = FontWeight.ExtraBold, color = Palette.Red, maxLines = 1)
+            // quantos jogos estão no rodízio: pontinhos (o atual em vermelho) em vez de "3/4", ocupa menos
             if (jogos.size > 1) {
                 Spacer(Modifier.width(5.dp))
-                Txt("${indice % jogos.size + 1}/${jogos.size}", 10.sp, color = Apagado)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    for (i in 0 until minOf(jogos.size, 4)) {
+                        Box(Modifier.size(3.dp).clip(CircleShape).background(if (i == indice % jogos.size) Palette.Red else Apagado))
+                    }
+                }
             }
         }
     }
