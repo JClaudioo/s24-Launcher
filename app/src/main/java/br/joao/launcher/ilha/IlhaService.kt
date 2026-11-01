@@ -12,8 +12,6 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -64,7 +62,8 @@ class IlhaService : AccessibilityService() {
     private val aviso = mutableStateOf<Aviso?>(null)
     private val musica = mutableStateOf<NowPlaying?>(null)
     private val painelAberto = mutableStateOf<String?>(null)   // null | "jogos" | "musica"
-    private var barraVisivel = true
+    private val mostraEsq = mutableStateOf(false)
+    private val mostraDir = mutableStateOf(false)
     private var deitado = false
 
     private val vistos = HashMap<String, Triple<GameState, String, String>>()
@@ -154,7 +153,7 @@ class IlhaService : AccessibilityService() {
         val folga = dp(14)   // espaço em volta da câmera
 
         val esq = novaView {
-            ChipJogos(
+            if (mostraEsq.value) ChipJogos(
                 jogos = jogosSeg.value.filter { it.state == GameState.LIVE },
                 indice = rodizio.value,
                 aviso = aviso.value,
@@ -166,17 +165,11 @@ class IlhaService : AccessibilityService() {
         esquerda = esq
 
         val dir = novaView {
-            ChipMusica(np = musica.value, onClick = { abrirPainel("musica") })
+            if (mostraDir.value) ChipMusica(np = musica.value, onClick = { abrirPainel("musica") })
         }
         wm.addView(dir, params(WindowManager.LayoutParams.WRAP_CONTENT, h, Gravity.TOP or Gravity.START, meio + folga, 0))
         direita = dir
 
-        // some quando a barra de status some (vídeo em tela cheia, jogos)
-        ViewCompat.setOnApplyWindowInsetsListener(esq) { v, insets ->
-            barraVisivel = insets.isVisible(WindowInsetsCompat.Type.statusBars())
-            atualizarVisibilidade()
-            insets
-        }
         atualizarVisibilidade()
     }
 
@@ -188,11 +181,13 @@ class IlhaService : AccessibilityService() {
     }
 
     private fun atualizarVisibilidade() {
-        val pode = barraVisivel && !deitado
+        // A janela fica sempre lá; quando não tem o que mostrar, o Compose não desenha nada
+        // (largura zero). Assim a animação das barrinhas para e a janela não fica se redesenhando.
+        val pode = !deitado
         val temJogo = jogosSeg.value.any { it.state == GameState.LIVE } || aviso.value != null
-        val temMusica = musica.value?.let { it.playing } == true
-        esquerda?.visibility = if (pode && temJogo) View.VISIBLE else View.GONE
-        direita?.visibility = if (pode && temMusica) View.VISIBLE else View.GONE
+        val temMusica = musica.value?.playing == true
+        mostraEsq.value = pode && temJogo
+        mostraDir.value = pode && temMusica
         if (!pode) fecharPainel()
     }
 
