@@ -90,8 +90,11 @@ private object Logos {
 @Composable
 fun Escudo(url: String?, abbr: String, size: Dp, dim: Boolean = false) {
     val ctx = LocalContext.current
-    val img by produceState(url?.let { Logos.mem.get(it) }, url) {
-        if (url != null && value == null) value = withContext(Dispatchers.IO) { Logos.load(ctx.applicationContext, url) }
+    // A imagem é presa ao endereço do escudo: se o cartão for reaproveitado para outro jogo,
+    // começa do zero (antes ficava o escudo do jogo anterior).
+    var img by remember(url) { mutableStateOf(url?.let { Logos.mem.get(it) }) }
+    LaunchedEffect(url) {
+        if (url != null && img == null) img = withContext(Dispatchers.IO) { Logos.load(ctx.applicationContext, url) }
     }
     Box(
         Modifier.size(size).clip(CircleShape).background(Color(if (dim) 0x14F4F6F8 else 0x24F4F6F8)),
@@ -494,8 +497,11 @@ private fun Section(sport: Sport, list: List<Game>, openGame: (Game) -> Unit) {
             )
         }
         list.forEach { g ->
-            Spacer(Modifier.height(10.dp))
-            GameCard(g, openGame)
+            // cada cartão preso ao seu jogo (não troca de jogo quando a lista muda)
+            androidx.compose.runtime.key(g.id) {
+                Spacer(Modifier.height(10.dp))
+                GameCard(g, openGame)
+            }
         }
     }
 }
