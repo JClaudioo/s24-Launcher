@@ -64,6 +64,8 @@ data class Game(
     /** F1 (sessão) e outros eventos sem dois lados. */
     val isEvent: Boolean = false,
     val channels: List<String> = emptyList(),
+    /** F1 encerrada: os 3 primeiros. */
+    val podio: List<String> = emptyList(),
 ) {
     val sport get() = league.sport
     val isSaoPaulo get() = Jogos.isSaoPaulo(a.name) || Jogos.isSaoPaulo(b.name)
@@ -174,6 +176,14 @@ object Jogos {
             }
         }
         return out
+    }
+
+    /** Todos os jogos de um intervalo de dias (a ESPN aceita "dates=AAAAMMDD-AAAAMMDD"). Só times. */
+    fun fetchRange(l: League, from: LocalDate, to: LocalDate): List<Game> {
+        val url = "https://site.api.espn.com/apis/site/v2/sports/${l.path}/scoreboard?lang=pt&region=br&limit=300&dates=" +
+            from.format(DateTimeFormatter.BASIC_ISO_DATE) + "-" + to.format(DateTimeFormatter.BASIC_ISO_DATE)
+        val events = JSONObject(get(url)).optJSONArray("events") ?: return emptyList()
+        return (0 until events.length()).mapNotNull { i -> events.optJSONObject(i)?.let { runCatching { parseTeams(l, it) }.getOrNull() } }
     }
 
     /** O dia inteiro: todas as ligas em paralelo + canais. */
@@ -316,7 +326,17 @@ object Jogos {
             val status = s.optJSONObject("status")
             val state = stateOf(status)
             var result = ""
+            val podio = ArrayList<Pair<Int, String>>()
             if (state == GameState.POST) {
+                s.optJSONArray("competitors")?.let { cs ->
+                    for (k in 0 until cs.length()) {
+                        val c = cs.optJSONObject(k) ?: continue
+                        val ord = c.optInt("order", 0)
+                        val a = c.optJSONObject("athlete")
+                        val nome = a?.optString("shortName").orEmpty().ifBlank { a?.optString("displayName").orEmpty() }
+                        if (ord in 1..3 && nome.isNotBlank()) podio += ord to nome
+                    }
+                }
                 val cs = s.optJSONArray("competitors")
                 if (cs != null) for (k in 0 until cs.length()) {
                     val c = cs.optJSONObject(k) ?: continue
@@ -339,6 +359,7 @@ object Jogos {
                 note = "",
                 scorers = emptyList(),
                 isEvent = true,
+                podio = podio.sortedBy { it.first }.map { it.second },
             )
         }
         return out

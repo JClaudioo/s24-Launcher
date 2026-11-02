@@ -119,7 +119,11 @@ class MainActivity : ComponentActivity() {
         // Jogos: cada carga de hoje marca (ou atualiza) os avisos do jogo do São Paulo
         SpAlerts.ensureChannel(this)
         SpAlerts.scheduleDaily(this)
-        jogosRepo.onToday = { day -> SpAlerts.plan(this, day.games) }
+        jogosRepo.onToday = { day ->
+            SpAlerts.plan(this, day.games)
+            // lembrete 15 min antes de cada jogo seguido
+            br.joao.launcher.data.Lembretes.agendar(this, day.games, (application as LauncherApp).seguidos)
+        }
         if (intent?.getBooleanExtra(SpAlerts.EXTRA_OPEN_JOGOS, false) == true) jogosOpen = true
 
         setContent {
@@ -135,6 +139,11 @@ class MainActivity : ComponentActivity() {
             val casaState by casa.state.collectAsState()
             val tvState by tv.state.collectAsState()
             val jogosHoje by jogosRepo.state.collectAsState()
+            val segIds by (application as LauncherApp).seguidos.ids.collectAsState()
+            val seguidoAoVivo = remember(jogosHoje, segIds) {
+                val seg = (application as LauncherApp).seguidos
+                jogosHoje?.games?.any { it.state == br.joao.launcher.data.GameState.LIVE && seg.segue(it) } == true
+            }
             // Card Jogos: confere a cada 30 s se precisa buscar de novo (só busca de fato quando está velho:
             // 45 s com jogo ao vivo, 10 min sem) e só com a tela inicial visível
             LaunchedEffect(Unit) {
@@ -183,6 +192,7 @@ class MainActivity : ComponentActivity() {
                             batteries = battery,
                             casa = casaState,
                             jogos = jogosHoje,
+                            seguidoAoVivo = seguidoAoVivo,
                             dock = dock,
                             actions = homeActions(),
                         )
@@ -204,7 +214,7 @@ class MainActivity : ComponentActivity() {
                     enter = slideInVertically(tween(260)) { it / 3 } + fadeIn(tween(200)),
                     exit = slideOutVertically(tween(220)) { it / 3 } + fadeOut(tween(180)),
                 ) {
-                    JogosSheet(jogosRepo, (application as LauncherApp).seguidos, close = { jogosOpen = false }, openGame = { SystemActions.googleSearch(this@MainActivity, Jogos.searchQuery(it)) })
+                    JogosSheet(jogosRepo, (application as LauncherApp).seguidos, (application as LauncherApp).extras, close = { jogosOpen = false }, openGame = { SystemActions.googleSearch(this@MainActivity, Jogos.searchQuery(it)) })
                 }
             }
         }
@@ -220,6 +230,8 @@ class MainActivity : ComponentActivity() {
         media.start()
         refreshWeather()
         casa.start()
+        // próximo jogo, posição na tabela e resumo de ontem (no máximo a cada 3 h)
+        lifecycleScope.launch { runCatching { (application as LauncherApp).extras.carregar() } }
     }
 
     override fun onPause() {

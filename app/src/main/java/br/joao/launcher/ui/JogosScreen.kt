@@ -189,9 +189,29 @@ private fun resultadoSp(g: Game): String {
 // ------------------------------------------------------------------ tela Jogos
 
 @Composable
-fun JogosSheet(repo: JogosRepository, seguidos: br.joao.launcher.data.Seguidos, close: () -> Unit, openGame: (Game) -> Unit) {
+fun JogosSheet(
+    repo: JogosRepository,
+    seguidos: br.joao.launcher.data.Seguidos,
+    extras: br.joao.launcher.data.ExtrasRepository,
+    close: () -> Unit,
+    openGame: (Game) -> Unit,
+) {
+    // Navegação dentro da tela Jogos: lista · tabela · detalhes do jogo (voltar do celular volta um passo)
+    var tabela by remember { mutableStateOf<String?>(null) }
+    var detalhe by remember { mutableStateOf<Game?>(null) }
+    androidx.activity.compose.BackHandler(enabled = detalhe != null || tabela != null) {
+        if (detalhe != null) detalhe = null else tabela = null
+    }
+    // Futebol e NBA abrem os detalhes; os outros esportes, o Google
+    val abrir: (Game) -> Unit = { g ->
+        if (g.league.path.startsWith("soccer/") || g.league.path.startsWith("basketball/")) detalhe = g else openGame(g)
+    }
     androidx.compose.runtime.CompositionLocalProvider(LocalSeguidos provides seguidos) {
-        JogosSheetConteudo(repo, close, openGame)
+        when {
+            detalhe != null -> DetalheScreen(extras, repo, detalhe!!, voltar = { detalhe = null }, google = openGame)
+            tabela != null -> TabelaScreen(extras, tabela!!, voltar = { tabela = null }, trocar = { tabela = it })
+            else -> JogosSheetConteudo(repo, extras, close, abrir, abrirTabela = { tabela = it })
+        }
     }
 }
 
@@ -199,7 +219,7 @@ fun JogosSheet(repo: JogosRepository, seguidos: br.joao.launcher.data.Seguidos, 
 val LocalSeguidos = androidx.compose.runtime.staticCompositionLocalOf<br.joao.launcher.data.Seguidos?> { null }
 
 @Composable
-private fun Sino(g: Game) {
+internal fun Sino(g: Game) {
     val seg = LocalSeguidos.current ?: return
     val ids by seg.ids.collectAsState()
     val on = ids.let { seg.segue(g) }
@@ -211,7 +231,17 @@ private fun Sino(g: Game) {
 }
 
 @Composable
-private fun JogosSheetConteudo(repo: JogosRepository, close: () -> Unit, openGame: (Game) -> Unit) {
+private fun JogosSheetConteudo(
+    repo: JogosRepository,
+    extras: br.joao.launcher.data.ExtrasRepository,
+    close: () -> Unit,
+    openGame: (Game) -> Unit,
+    abrirTabela: (String) -> Unit,
+) {
+    LaunchedEffect(Unit) { runCatching { extras.carregar() } }
+    val proximos by extras.proximos.collectAsState()
+    val ontem by extras.ontem.collectAsState()
+    val posicoes by extras.posicoes.collectAsState()
     var day by remember { mutableStateOf(Jogos.today()) }
     var data by remember { mutableStateOf(repo.cached(day)) }
     LaunchedEffect(day) {
@@ -275,6 +305,17 @@ private fun JogosSheetConteudo(repo: JogosRepository, close: () -> Unit, openGam
                             DayPill(d, i == 0, d == day, Modifier.weight(1f)) { day = d }
                         }
                     }
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0x0FF4F6F8))
+                            .tap("Abrir a tabela") { abrirTabela(br.joao.launcher.data.TABELAS.first().first) }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Glyph("grid", 15.dp)
+                        Spacer(Modifier.width(7.dp))
+                        Txt("Tabelas", 12.5.sp, weight = FontWeight.Bold)
+                    }
                     if (present.size > 1 || liveTotal > 0) {
                         Spacer(Modifier.height(14.dp))
                         SportChips(games, present, f, liveTotal, vivoOn, { soVivo = !soVivo }) { filtro = it }
@@ -290,6 +331,25 @@ private fun JogosSheetConteudo(repo: JogosRepository, close: () -> Unit, openGam
                 }
             }
             if (showSp && sp != null) item { Spacer(Modifier.height(18.dp)); PrioCard(sp, openGame) }
+            // Próximo jogo (e posição) dos times fixos que não jogam neste dia
+            if (day == today && !vivoOn && (f == null || f == Sport.FUTEBOL)) {
+                val semJogo = br.joao.launcher.data.TimesFixos.todos.filter { t ->
+                    allGames.none { br.joao.launcher.data.TimesFixos.de(it.a.name) === t || br.joao.launcher.data.TimesFixos.de(it.b.name) === t }
+                }
+                items(semJogo, key = { "prox-" + it.chave }) { t ->
+                    val pj = proximos.firstOrNull { br.joao.launcher.data.TimesFixos.de(it.a.name) === t || br.joao.launcher.data.TimesFixos.de(it.b.name) === t }
+                    val pos = posicoes[t.chave]
+                    if (pj != null || pos != null) {
+                        Spacer(Modifier.height(14.dp))
+                        ProximoCard(t, pj, pos, abrirTabela)
+                    }
+                }
+                // Resumo de ontem: até o meio-dia
+                if (java.time.LocalTime.now(Jogos.zone).hour < 12 && ontem.isNotEmpty()) item {
+                    Spacer(Modifier.height(14.dp))
+                    OntemCard(ontem, openGame)
+                }
+            }
             items(sections, key = { it.first.name }) { (sport, list) ->
                 Section(sport, list, openGame)
             }
@@ -540,7 +600,10 @@ private fun GameCard(g: Game, openGame: (Game) -> Unit) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     if (g.isEvent) {
                         Txt(g.a.name, 14.5.sp, weight = FontWeight.Bold, maxLines = 1)
-                        Txt(g.b.name, 13.5.sp, weight = if (g.state == GameState.POST) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        // terminou: o pódio no lugar de só o vencedor
+                        val txtF1 = if (g.state == GameState.POST && g.podio.isNotEmpty())
+                            g.podio.mapIndexed { i, n -> "${i + 1}º $n" }.joinToString("  ") else g.b.name
+                        Txt(txtF1, 13.5.sp, weight = if (g.state == GameState.POST) FontWeight.ExtraBold else FontWeight.SemiBold,
                             color = if (g.state == GameState.POST) Palette.Ink else Palette.InkMuted, maxLines = 1)
                     } else {
                         GameSide(g.a, g)

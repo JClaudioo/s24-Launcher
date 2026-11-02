@@ -120,6 +120,7 @@ fun HomeScreen(
     batteries: List<BatteryItem>,
     casa: CasaState?,
     jogos: br.joao.launcher.data.JogosDay?,
+    seguidoAoVivo: Boolean,
     dock: List<DockItem>,
     actions: HomeActions,
 ) {
@@ -157,7 +158,8 @@ fun HomeScreen(
                 CasaWidget(casa, actions.openCasa, actions.casaNight, Modifier.weight(1f))
             }
             Spacer(Modifier.weight(1f))
-            JogosCard(jogos, actions.openJogos)
+            // pílula "Esportes" (o pontinho vermelho = jogo seguido rolando)
+            EsportesPill(seguidoAoVivo, actions.openJogos)
             Spacer(Modifier.height(12.dp))
             PageDots(current = 0, onOther = actions.openDrawer)
             Spacer(Modifier.height(8.dp))

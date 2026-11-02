@@ -220,6 +220,11 @@ object SpAlerts {
 
 class SpAlertReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // lembrete 15 min antes de um jogo seguido
+        if (intent.action == Lembretes.ACT) {
+            Lembretes.disparou(context.applicationContext, intent)
+            return
+        }
         val result = goAsync()
         SpAlerts.onAlarm(context.applicationContext, intent.action) { result.finish() }
     }

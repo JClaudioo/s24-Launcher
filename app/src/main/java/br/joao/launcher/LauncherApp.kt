@@ -35,6 +35,9 @@ class LauncherApp : Application() {
     lateinit var weather: WeatherRepository
         private set
 
+    /** Próximo jogo, tabela, resumo de ontem e detalhes do jogo. */
+    val extras = br.joao.launcher.data.ExtrasRepository()
+
     /** Jogos seguidos (sininho): a tela Jogos e a ilha usam o mesmo. */
     lateinit var seguidos: br.joao.launcher.data.Seguidos
         private set

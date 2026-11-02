@@ -27,15 +27,18 @@ class Seguidos(context: Context) {
         if (prefs.getString("dia", null) != Jogos.today().toString()) _ids.value = carregar()
     }
 
+    /** Jogo de um time sempre seguido (São Paulo, Liverpool…): o sininho já vem ligado. */
+    private fun fixo(g: Game) = g.sport == Sport.FUTEBOL && (TimesFixos.de(g.a.name) != null || TimesFixos.de(g.b.name) != null)
+
     fun segue(g: Game): Boolean {
         conferirDia()
         val s = _ids.value
-        return if (g.isSaoPaulo && g.sport == Sport.FUTEBOL) "-${g.id}" !in s else g.id in s
+        return if (fixo(g)) "-${g.id}" !in s else g.id in s
     }
 
     fun alternar(g: Game) {
         conferirDia()
-        val key = if (g.isSaoPaulo && g.sport == Sport.FUTEBOL) "-${g.id}" else g.id
+        val key = if (fixo(g)) "-${g.id}" else g.id
         val novo = _ids.value.toMutableSet().apply { if (!remove(key)) add(key) }
         _ids.value = novo
         prefs.edit().putString("dia", Jogos.today().toString()).putStringSet("ids", novo).apply()

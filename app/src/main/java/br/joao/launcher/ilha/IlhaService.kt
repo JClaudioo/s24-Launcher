@@ -257,6 +257,8 @@ class IlhaService : AccessibilityService() {
     private fun aoMudarJogos() {
         val dia = app.jogos.cached(Jogos.today())
         val seg = app.seguidos.de(dia?.games.orEmpty())
+        // lembrete 15 min antes (também quando o launcher não abriu hoje)
+        dia?.let { runCatching { br.joao.launcher.data.Lembretes.agendar(this, it.games, app.seguidos) } }
         verAvisos(seg)
         jogosSeg.value = seg
         atualizarVisibilidade()
