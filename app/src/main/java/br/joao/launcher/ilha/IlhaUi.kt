@@ -58,7 +58,8 @@ private fun sigla(nome: String, abbr: String) = (abbr.ifBlank { nome.take(3) }).
 private fun relogioCurto(g: Game): String {
     val c = g.clock
     Regex("(?i)lap\\s*(\\d+)").find(c)?.let { return "V${it.groupValues[1]}" }
-    if (c.isBlank() || c.contains("progress", true) || c.length > 8) return "AO VIVO"
+    if (c.contains("interv", true) || c.contains("half", true)) return "INT"
+    if (c.isBlank() || c.contains("progress", true) || c.length > 7) return "VIVO"
     return c
 }
 
@@ -99,13 +100,16 @@ fun ChipJogos(jogos: List<Game>, indice: Int, aviso: Aviso?, maxLargura: android
             } else {
                 Escudo(g.a.logo, sigla(g.a.name, g.a.abbr), 16.dp)
                 Spacer(Modifier.width(4.dp))
+                // o placar nunca encolhe (antes ele virava "6…" para caber o "AO VIVO")
                 Txt("${g.a.score.ifBlank { "0" }}–${g.b.score.ifBlank { "0" }}", 12.5.sp, family = Fonts.Display, weight = FontWeight.Black,
-                    maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                    maxLines = 1)
                 Spacer(Modifier.width(4.dp))
                 Escudo(g.b.logo, sigla(g.b.name, g.b.abbr), 16.dp)
             }
             Spacer(Modifier.width(5.dp))
-            Txt(relogioCurto(g), 11.sp, weight = FontWeight.ExtraBold, color = Palette.Red, maxLines = 1)
+            // se faltar espaço, quem encolhe é o minuto, não o placar
+            Txt(relogioCurto(g), 11.sp, weight = FontWeight.ExtraBold, color = Palette.Red, maxLines = 1,
+                modifier = Modifier.weight(1f, fill = false))
             // quantos jogos estão no rodízio: pontinhos (o atual em vermelho) em vez de "3/4", ocupa menos
             if (jogos.size > 1) {
                 Spacer(Modifier.width(5.dp))
