@@ -170,14 +170,32 @@ private fun Resumo(r: FinResumo, mostrar: Boolean, alternar: () -> Unit, lancar:
             ) { Glyph(if (mostrar) "eye" else "eye_off", 22.dp) }
         }
         Column {
-            Txt("Gasto no mês", 12.sp, color = Palette.InkMuted)
-            Txt(if (mostrar) Financas.reais(r.gasto) else "R$ •••••", 34.sp, family = Fonts.Display, weight = FontWeight.Black)
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Txt("Entrou ${v(r.entrou)}", 12.5.sp, color = Palette.InkSoft)
-                Txt((if (r.sobra < 0) "Falta " else "Sobra ") + v(kotlin.math.abs(r.sobra)), 12.5.sp,
-                    weight = FontWeight.SemiBold, color = if (r.sobra < 0 && mostrar) Palette.Red else Palette.InkSoft)
+            Txt("Total dos cartões", 12.sp, color = Palette.InkMuted)
+            Txt(if (mostrar) Financas.reais(r.totalCartoes) else "R$ •••••", 34.sp, family = Fonts.Display, weight = FontWeight.Black)
+        }
+        // Cada cartão no mês: fechada ✓, aberta ou sem gastos (igual à aba Faturas em "Todos")
+        r.cartoes.forEach { c ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Txt(c.nome, 13.5.sp, color = if (c.situacao == "sem gastos") Palette.InkMuted else Palette.InkSoft, modifier = Modifier.weight(1f))
+                Txt(
+                    if (c.situacao == "fechada") "fechada ✓" else c.situacao, 11.5.sp, weight = FontWeight.SemiBold,
+                    color = when (c.situacao) { "fechada" -> Color(0xFF8EE0B5); "aberta" -> Color(0xFFFF9A94); else -> Palette.InkMuted },
+                )
+                if (c.situacao != "sem gastos") {
+                    Spacer(Modifier.width(10.dp))
+                    Txt(v(c.valor), 13.5.sp, weight = FontWeight.Bold)
+                }
             }
         }
+        if (r.faltam.isNotEmpty()) {
+            Txt(
+                "Falta fechar ${r.faltam.joinToString(", ")}. Depois o mês vira sozinho.", 12.sp, color = Color(0xFFFF9A94),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Palette.Red.copy(alpha = 0.12f)).padding(10.dp),
+            )
+        }
+        Rotulo("Fora do cartão")
+        LinhaValor("Pix e débito", v(r.semCartao))
+        LinhaValor("Entrou", v(r.entrou))
         if (r.pessoas.isNotEmpty()) {
             Rotulo("Quem gastou")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -193,11 +211,6 @@ private fun Resumo(r: FinResumo, mostrar: Boolean, alternar: () -> Unit, lancar:
                 }
             }
         }
-        Rotulo("Por cartão · no mês")
-        r.cartoes.filter { it.valor != 0L }.ifEmpty { r.cartoes.take(3) }.forEach { c ->
-            LinhaValor("${c.nome} · fatura ${Financas.mesCurto(c.faturaAberta)}", v(c.valor))
-        }
-        LinhaValor("Pix e débito", v(r.semCartao))
         if (r.ultimos.isNotEmpty()) {
             Rotulo("Últimos lançamentos")
             r.ultimos.forEach { u ->

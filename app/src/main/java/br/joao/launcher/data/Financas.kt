@@ -22,13 +22,18 @@ import java.util.Locale
  */
 
 data class FinPessoa(val id: Long, val nome: String, val valor: Long)
-data class FinCartao(val id: Long, val nome: String, val valor: Long, val faturaAberta: Int)
+/** situacao: "fechada", "aberta" ou "sem gastos" no mês do painel (Finanças 0.7.0). */
+data class FinCartao(val id: Long, val nome: String, val valor: Long, val faturaAberta: Int, val situacao: String)
 data class FinCategoria(val id: Long, val nome: String, val receita: Boolean)
 data class FinUltimo(val descricao: String, val valor: Long, val parcelas: Int, val receita: Boolean, val pessoa: String, val origem: String)
 
 data class FinResumo(
     val mes: String,
     val gasto: Long,
+    /** Soma das faturas dos cartões no mês do painel. */
+    val totalCartoes: Long,
+    /** Cartões com gasto ainda abertos no mês (o mês só vira quando essa lista esvazia). */
+    val faltam: List<String>,
     val entrou: Long,
     val sobra: Long,
     val pessoas: List<FinPessoa>,
@@ -117,10 +122,12 @@ object Financas {
     private fun ler(j: JSONObject) = FinResumo(
         mes = j.optString("mes"),
         gasto = j.optLong("gasto"),
+        totalCartoes = j.optLong("totalCartoes", j.optLong("gasto")),
+        faltam = j.optJSONArray("faltam")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty(),
         entrou = j.optLong("entrou"),
         sobra = j.optLong("sobra"),
         pessoas = j.optJSONArray("pessoas")?.objs().orEmpty().map { FinPessoa(it.optLong("id"), it.optString("nome"), it.optLong("valor")) },
-        cartoes = j.optJSONArray("cartoes")?.objs().orEmpty().map { FinCartao(it.optLong("id"), it.optString("nome"), it.optLong("valor"), it.optInt("faturaAberta")) },
+        cartoes = j.optJSONArray("cartoes")?.objs().orEmpty().map { FinCartao(it.optLong("id"), it.optString("nome"), it.optLong("valor"), it.optInt("faturaAberta"), it.optString("situacao", "aberta")) },
         semCartao = j.optLong("semCartao"),
         ultimos = j.optJSONArray("ultimos")?.objs().orEmpty().map {
             FinUltimo(it.optString("descricao"), it.optLong("valor"), it.optInt("parcelas", 1), it.optBoolean("receita"), it.optString("pessoa"), it.optString("origem"))
