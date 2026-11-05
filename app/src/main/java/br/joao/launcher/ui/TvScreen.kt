@@ -172,7 +172,7 @@ fun ColumnScope.TvPage(tv: TvState, a: TvActions, onBack: () -> Unit) {
 
     // Abas: TV box e TV LG
     Spacer(Modifier.height(12.dp))
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x29FFFFFF)))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x29121417)))
     Row(Modifier.fillMaxWidth()) {
         listOf("box" to "TV box", "lg" to "TV LG").forEach { (id, label) ->
             val sel = dev == id
@@ -196,7 +196,7 @@ fun ColumnScope.TvPage(tv: TvState, a: TvActions, onBack: () -> Unit) {
     Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Txt("NAVEGAÇÃO", 11.5.sp, family = Fonts.Tech, weight = FontWeight.SemiBold, color = Palette.InkMuted, letterSpacing = 1.4.sp, modifier = Modifier.weight(1f))
-        Row(Modifier.border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(15.dp)).padding(2.dp)) {
+        Row(Modifier.border(1.dp, Color(0x2E121417), RoundedCornerShape(15.dp)).padding(2.dp)) {
             listOf(false to "SETAS", true to "TOUCH").forEach { (t, label) ->
                 val sel = touch == t
                 Box(
@@ -218,7 +218,7 @@ fun ColumnScope.TvPage(tv: TvState, a: TvActions, onBack: () -> Unit) {
         // Primeira vez: parear a TV box com este celular
         Column(
             Modifier.fillMaxWidth().height(224.dp).clip(RoundedCornerShape(22.dp))
-                .background(Color(0xFF121316)).border(1.5.dp, Palette.Ink.copy(alpha = 0.16f), RoundedCornerShape(22.dp))
+                .background(Color(0xFFFFFFFF)).border(1.5.dp, Palette.Ink.copy(alpha = 0.16f), RoundedCornerShape(22.dp))
                 .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -318,7 +318,7 @@ fun ColumnScope.TvPage(tv: TvState, a: TvActions, onBack: () -> Unit) {
 
     // Apps (TV box) ou entradas HDMI (LG)
     Spacer(Modifier.height(14.dp))
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x29FFFFFF)))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x29121417)))
     Spacer(Modifier.height(12.dp))
     Txt(if (isBox) "ABRIR NA TV BOX" else "ENTRADAS", 12.sp, family = Fonts.Tech, weight = FontWeight.SemiBold, letterSpacing = 1.5.sp, color = Palette.InkMuted)
     Spacer(Modifier.height(10.dp))
@@ -371,7 +371,7 @@ fun ColumnScope.TvPage(tv: TvState, a: TvActions, onBack: () -> Unit) {
 @Composable
 private fun DPad(modifier: Modifier, press: (Dir) -> Unit) {
     Box(
-        modifier.size(224.dp).clip(CircleShape).background(Color(0xFF121316))
+        modifier.size(224.dp).clip(CircleShape).background(Color(0xFFFFFFFF))
             .border(1.5.dp, Palette.Ink.copy(alpha = 0.16f), CircleShape),
     ) {
         val btn = Modifier.size(62.dp)
@@ -391,7 +391,7 @@ private fun DPad(modifier: Modifier, press: (Dir) -> Unit) {
 private fun TouchPad(modifier: Modifier, press: (Dir) -> Unit) {
     val step = with(LocalDensity.current) { 45.dp.toPx() }
     Column(
-        modifier.fillMaxWidth().height(224.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFF121316))
+        modifier.fillMaxWidth().height(224.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFFFFFFFF))
             .border(1.5.dp, Palette.Ink.copy(alpha = 0.16f), RoundedCornerShape(22.dp))
             .pointerInput(Unit) { detectTapGestures { press(Dir.OK) } }
             .pointerInput(step) {

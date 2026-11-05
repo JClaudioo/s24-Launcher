@@ -31,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -143,23 +145,31 @@ fun HomeScreen(
                 )
             },
     ) {
+        // Véu claro no alto: deixa o relógio e a música legíveis em cima da foto
+        Box(
+            Modifier.fillMaxWidth().height(420.dp).background(
+                Brush.verticalGradient(
+                    0f to Color(0xD1F1EFEB),
+                    0.62f to Color(0xA8F1EFEB),
+                    1f to Color(0x00F1EFEB),
+                ),
+            ),
+        )
         Column(
             Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.systemBars)
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = 14.dp),
         ) {
             Spacer(Modifier.height(14.dp))
-            ClockWeather(now, weather, actions.openWeather)
-            Spacer(Modifier.height(26.dp))
-            MusicPlayer(music, hasMediaAccess, actions)
-            Spacer(Modifier.height(26.dp))
-            // Baterias à esquerda e, ao lado, o widget Casa (Echo Show)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Batteries(batteries)
-                Spacer(Modifier.width(18.dp))
-                CasaWidget(casa, actions.openCasa, actions.casaNight, Modifier.weight(1f))
-            }
+            Box(Modifier.padding(horizontal = 10.dp)) { ClockWeather(now, weather, actions.openWeather) }
+            Spacer(Modifier.height(22.dp))
+            Box(Modifier.padding(horizontal = 10.dp)) { MusicPlayer(music, hasMediaAccess, actions) }
+            Spacer(Modifier.height(20.dp))
+            // Baterias em cartões (dividem a largura entre os aparelhos conectados) e, embaixo, a faixa Casa
+            Batteries(batteries)
+            Spacer(Modifier.height(8.dp))
+            CasaWidget(casa, actions.openCasa, actions.casaNight, Modifier.fillMaxWidth())
             Spacer(Modifier.weight(1f))
             // pílulas "Esportes" (o pontinho vermelho = jogo seguido rolando) e "Finanças"
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
@@ -169,23 +179,23 @@ fun HomeScreen(
             Spacer(Modifier.height(12.dp))
             PageDots(current = 0, onOther = actions.openDrawer)
             Spacer(Modifier.height(8.dp))
-            Dock(dock)
-            Spacer(Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Atalho do Claude, à esquerda da pesquisa
+            // Modelo 4B: Claude e pesquisa em cima, dock de vidro por último
+            Row(Modifier.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
                         .size(54.dp)
                         .clip(CircleShape)
-                        .background(Color(0xEB0A0A0C))
-                        .border(1.5.dp, Palette.Red, CircleShape)
+                        .background(Palette.Glass)
+                        .border(1.dp, Palette.GlassLine, CircleShape)
                         .tap("Abrir o Claude", actions.claude),
                     contentAlignment = Alignment.Center,
-                ) { Glyph("claude", 25.dp) }
+                ) { Glyph("claude", 24.dp) }
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f)) { SearchPill(actions) }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
+            Dock(dock)
+            Spacer(Modifier.height(10.dp))
         }
     }
 }
@@ -196,19 +206,19 @@ private fun ClockWeather(now: LocalDateTime, weather: WeatherState?, onWeather: 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
             Column {
                 Txt(
-                    now.format(timeFmt), 64.sp, family = Fonts.Display, weight = FontWeight.Black,
-                    lineHeight = 64.sp, letterSpacing = (-1).sp,
+                    now.format(timeFmt), 68.sp, family = Fonts.Display, weight = FontWeight.Black,
+                    lineHeight = 68.sp, letterSpacing = (-2).sp,
                 )
                 Spacer(Modifier.height(4.dp))
                 Txt(
                     now.format(dateFmt).replaceFirstChar { it.titlecase(ptBR) }, 13.sp,
-                    weight = FontWeight.SemiBold, color = Palette.InkSoft,
+                    weight = FontWeight.Bold, color = Palette.InkSoft,
                 )
             }
             if (weather != null) {
                 Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(top = 4.dp).tap("Clima", onWeather)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Glyph(weather.glyph, 32.dp)
+                        Glyph(weather.glyph, 30.dp)
                         Spacer(Modifier.width(8.dp))
                         Txt("${weather.temp}°", 34.sp, family = Fonts.Display, weight = FontWeight.Black, lineHeight = 34.sp)
                     }
@@ -216,14 +226,14 @@ private fun ClockWeather(now: LocalDateTime, weather: WeatherState?, onWeather: 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Glyph("pin", 12.dp)
                         Spacer(Modifier.width(3.dp))
-                        Txt(weather.city, 11.5.sp, weight = FontWeight.SemiBold)
+                        Txt(weather.city, 11.5.sp, weight = FontWeight.Bold)
                     }
                     Spacer(Modifier.height(2.dp))
                     // só o clima de agora (sem a previsão dos próximos dias); a máxima e a mínima de hoje vão na frase
                     val hoje = weather.days.firstOrNull()
                     Txt(
                         if (hoje != null) "${weather.note} · ${hoje.max}°/${hoje.min}°" else weather.note,
-                        11.sp, color = Palette.InkMuted,
+                        11.sp, weight = FontWeight.SemiBold, color = Palette.InkSoft,
                     )
                 }
             }
@@ -244,14 +254,17 @@ private fun MusicPlayer(music: NowPlaying?, hasAccess: Boolean, actions: HomeAct
     val playing = music?.playing == true
 
     Column(Modifier.fillMaxWidth()) {
-        // Capa do álbum no lugar do botão redondo e da linha vermelha; título e artista ao lado
+        Box(Modifier.fillMaxWidth().height(1.5.dp).background(Palette.Ink))
+        Spacer(Modifier.height(16.dp))
+        // Capa do álbum, título e artista ao lado
         Row(verticalAlignment = Alignment.CenterVertically) {
+            val artShape = RoundedCornerShape(14.dp)
             Box(
                 Modifier
                     .size(78.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFF16171A))
-                    .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(14.dp))
+                    .shadow(10.dp, artShape, clip = false, ambientColor = Color(0x331E2024), spotColor = Color(0x331E2024))
+                    .clip(artShape)
+                    .background(Palette.Card)
                     .tap(if (music == null) "Abrir o app de música" else "Abrir ${music.app}") {
                         if (!hasAccess) actions.grantMedia() else actions.openMusic()
                     },
@@ -271,19 +284,19 @@ private fun MusicPlayer(music: NowPlaying?, hasAccess: Boolean, actions: HomeAct
             Column(Modifier.weight(1f)) {
                 when {
                     !hasAccess -> {
-                        Txt("Toque para mostrar a música aqui", 16.sp, weight = FontWeight.Bold, modifier = Modifier.tap(onClick = actions.grantMedia))
-                        Txt("Permita o acesso a notificações do Launcher S24", 12.5.sp, color = Palette.InkMuted)
+                        Txt("Toque para mostrar a música aqui", 16.sp, weight = FontWeight.ExtraBold, modifier = Modifier.tap(onClick = actions.grantMedia))
+                        Txt("Permita o acesso a notificações do Launcher S24", 12.5.sp, weight = FontWeight.SemiBold, color = Palette.InkSoft)
                     }
                     music == null -> {
-                        Txt("Nada tocando", 17.sp, weight = FontWeight.Bold)
-                        Txt("Toque na capa para abrir o YouTube Music", 12.5.sp, color = Palette.InkMuted)
+                        Txt("Nada tocando", 17.sp, weight = FontWeight.ExtraBold)
+                        Txt("Toque na capa para abrir o YouTube Music", 12.5.sp, weight = FontWeight.SemiBold, color = Palette.InkSoft)
                     }
                     else -> {
-                        Txt(music.title, 17.sp, weight = FontWeight.Bold, maxLines = 2, modifier = Modifier.tap(onClick = actions.openMusic))
+                        Txt(music.title, 17.sp, weight = FontWeight.ExtraBold, maxLines = 2, modifier = Modifier.tap(onClick = actions.openMusic))
                         Spacer(Modifier.height(3.dp))
                         Txt(
                             listOf(music.artist, music.app).filter { it.isNotBlank() }.joinToString(" · "),
-                            12.5.sp, color = Palette.InkMuted, maxLines = 1,
+                            12.5.sp, weight = FontWeight.SemiBold, color = Palette.InkSoft, maxLines = 1,
                         )
                     }
                 }
@@ -292,24 +305,28 @@ private fun MusicPlayer(music: NowPlaying?, hasAccess: Boolean, actions: HomeAct
         if (music != null && hasAccess) {
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Txt(fmt(position), 11.sp, color = Palette.InkMuted)
+                Txt(fmt(position), 11.sp, weight = FontWeight.SemiBold, color = Palette.InkSoft)
                 Spacer(Modifier.width(10.dp))
-                Box(Modifier.weight(1f).height(2.dp).background(Color(0x38F4F6F8))) {
+                Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Palette.Track)) {
                     val frac = if (music.durationMs > 0) (position.toFloat() / music.durationMs).coerceIn(0f, 1f) else 0f
-                    Box(Modifier.fillMaxWidth(frac).height(2.dp).background(Palette.Red))
+                    Box(Modifier.fillMaxWidth(frac).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Palette.Red))
                 }
                 Spacer(Modifier.width(10.dp))
-                Txt(if (music.durationMs > 0) fmt(music.durationMs) else "--:--", 11.sp, color = Palette.InkMuted)
+                Txt(if (music.durationMs > 0) fmt(music.durationMs) else "--:--", 11.sp, weight = FontWeight.SemiBold, color = Palette.InkSoft)
             }
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp, 40.dp).tap("Curtir", actions.like), contentAlignment = Alignment.CenterStart) {
-                    Glyph("thumb", 20.dp, tint = if (music.canLike) Palette.Ink else Palette.InkMuted.copy(alpha = 0.35f))
+                Box(Modifier.size(44.dp).tap("Curtir", actions.like), contentAlignment = Alignment.CenterStart) {
+                    Glyph("thumb", 20.dp, tint = if (music.canLike) Palette.Ink else Palette.InkMuted.copy(alpha = 0.4f))
                 }
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButtonish("prev", "Anterior", actions.previous)
                     Spacer(Modifier.width(8.dp))
-                    IconButtonish(if (playing) "pause" else "play", "Tocar ou pausar", actions.playPause)
+                    // tocar/pausar: círculo escuro com o desenho claro
+                    Box(
+                        Modifier.size(44.dp).clip(CircleShape).background(Palette.Ink).tap("Tocar ou pausar", actions.playPause),
+                        contentAlignment = Alignment.Center,
+                    ) { Glyph(if (playing) "pause" else "play", 20.dp, tint = Palette.Night) }
                     Spacer(Modifier.width(8.dp))
                     IconButtonish("next", "Próxima", actions.next)
                 }
@@ -320,7 +337,7 @@ private fun MusicPlayer(music: NowPlaying?, hasAccess: Boolean, actions: HomeAct
 
 @Composable
 private fun IconButtonish(glyph: String, label: String, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp, 40.dp).tap(label, onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(44.dp).tap(label, onClick), contentAlignment = Alignment.Center) {
         Glyph(glyph, 20.dp)
     }
 }
@@ -330,45 +347,64 @@ private fun fmt(ms: Long): String {
     return "%d:%02d".format(s / 60, s % 60)
 }
 
+/** Um cartão branco por aparelho conectado; os cartões dividem a largura (só o celular = largura toda). */
 @Composable
 private fun Batteries(items: List<BatteryItem>) {
-    Column(Modifier.width(176.dp)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Rule))
-        Spacer(Modifier.height(12.dp))
-        items.forEachIndexed { i, b ->
-            if (i > 0) Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Glyph(b.kind.glyph, 20.dp)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Txt(if (b.charging) "${b.kind.label} · carregando" else b.kind.label, 11.5.sp, weight = FontWeight.SemiBold, color = Palette.InkSoft)
-                    Spacer(Modifier.height(5.dp))
-                    Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0x33F4F6F8))) {
-                        if (b.level >= 0) {
-                            Box(
-                                Modifier.fillMaxWidth(b.level / 100f).height(3.dp)
-                                    .background(if (b.level <= 20) Palette.Red else Palette.Ink),
-                            )
-                        }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.forEach { b ->
+            val low = b.level in 0..20
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Palette.Card)
+                    .padding(12.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Glyph(b.kind.glyph, 20.dp)
+                    Spacer(Modifier.weight(1f))
+                    Txt(
+                        if (b.level >= 0) "${b.level}%" else "—", 19.sp, family = Fonts.Display, weight = FontWeight.Black,
+                        color = if (low) Palette.RedText else Palette.Ink, maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Palette.Track)) {
+                    if (b.level >= 0) {
+                        Box(
+                            Modifier.fillMaxWidth(b.level / 100f).height(4.dp).clip(RoundedCornerShape(2.dp))
+                                .background(if (low) Palette.Red else Palette.Ink),
+                        )
                     }
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.height(8.dp))
                 Txt(
-                    if (b.level >= 0) "${b.level}%" else "—", 15.sp, family = Fonts.Display, weight = FontWeight.ExtraBold,
-                    modifier = Modifier.width(44.dp),
+                    if (b.charging) "${b.kind.label} · carregando" else b.kind.label, 11.sp,
+                    weight = FontWeight.Bold, color = Palette.InkSoft, maxLines = 1,
                 )
             }
         }
     }
 }
 
+/** Dock (modelo 4B): uma barra de vidro com os atalhos, sem pastilha em cada ícone. */
 @Composable
 private fun Dock(items: List<DockItem>) {
-    // os apps ficam na página ao lado; o dock tem só os atalhos
-    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+    val shape = RoundedCornerShape(30.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(72.dp)
+            .clip(shape)
+            .background(Palette.Glass)
+            .border(1.dp, Palette.GlassLine, shape)
+            .padding(horizontal = 6.dp),
+        horizontalArrangement = Arrangement.SpaceAround,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         items.forEach { item ->
-            Box(Modifier.size(54.dp).tap(item.label, item.onClick), contentAlignment = Alignment.Center) {
-                Pastilha(54.dp) { Glyph(item.glyph, 25.dp) }
+            Box(Modifier.size(52.dp).tap(item.label, item.onClick), contentAlignment = Alignment.Center) {
+                Glyph(item.glyph, 26.dp)
             }
         }
     }
@@ -386,8 +422,8 @@ fun PageDots(current: Int, onOther: () -> Unit) {
             if (i > 0) Spacer(Modifier.width(6.dp))
             Box(
                 Modifier.width(if (i == current) 16.dp else 6.dp).height(6.dp)
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
-                    .background(if (i == current) Palette.Red else Palette.Ink.copy(alpha = 0.5f)),
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(if (i == current) Palette.Red else Palette.Ink.copy(alpha = 0.4f)),
             )
         }
     }
@@ -395,25 +431,27 @@ fun PageDots(current: Int, onOther: () -> Unit) {
 
 @Composable
 private fun SearchPill(actions: HomeActions) {
+    val shape = RoundedCornerShape(27.dp)
     Row(
         Modifier
             .fillMaxWidth()
             .height(54.dp)
-            .clip(RoundedCornerShape(27.dp))
-            .background(Palette.PillBg)
+            .clip(shape)
+            .background(Palette.Glass)
+            .border(1.dp, Palette.GlassLine, shape)
             .tap("Pesquisar", actions.search)
             .padding(start = 18.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Glyph("search", 20.dp, tint = Palette.PillInk)
+        Glyph("search", 20.dp)
         Spacer(Modifier.width(10.dp))
-        Txt("Pesquisar", 14.sp, weight = FontWeight.SemiBold, color = Palette.PillInkSoft, modifier = Modifier.weight(1f))
+        Txt("Pesquisar", 14.sp, weight = FontWeight.Bold, color = Palette.InkMuted, modifier = Modifier.weight(1f))
         Box(Modifier.size(40.dp, 44.dp).tap("Pesquisa por voz", actions.voice), contentAlignment = Alignment.Center) {
-            Glyph("mic", 20.dp, tint = Palette.PillInk)
+            Glyph("mic", 20.dp)
         }
         Box(
-            Modifier.size(42.dp).clip(CircleShape).background(Palette.PillInk).tap("Pesquisar com a câmera", actions.lens),
+            Modifier.size(42.dp).clip(CircleShape).background(Palette.Ink).tap("Pesquisar com a câmera", actions.lens),
             contentAlignment = Alignment.Center,
-        ) { Glyph("lens", 18.dp) }
+        ) { Glyph("lens", 18.dp, tint = Palette.Night) }
     }
 }

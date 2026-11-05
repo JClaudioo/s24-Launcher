@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Ícones de linha desenhados à mão (grade 24x24): traço branco com um detalhe vermelho.
+ * Ícones de linha desenhados à mão (grade 24x24): traço da tinta (escuro no visual claro) com um detalhe vermelho.
  */
 class GlyphPart(val d: String, val red: Boolean = false, val fill: Boolean = false, val width: Float = 1.6f)
 
@@ -258,6 +258,121 @@ object Glyphs {
         "sp_mlb" to listOf(
             p(circle(12f, 12f, 8.5f)),
             p("M7 5.5c2 2 2 11 0 13M17 5.5c-2 2-2 11 0 13", red = true),
+        ),
+        // ---------------------------------------------------------- modelo 4 (2026-11): ícones dos apps
+        "app" to listOf(p(rrect(5f, 5f, 14f, 14f, 4f)), p(circle(12f, 12f, 2.2f), red = true)),
+        "bell" to listOf(p("M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"), p("M10 20.5a2 2 0 0 0 4 0", red = true)),
+        "headset" to listOf(
+            p("M4 14v-2a8 8 0 0 1 16 0v2"), p("M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z"),
+            p("M18 20c0 1-1.5 1.5-4 1.5", red = true),
+        ),
+        "sticker" to listOf(p("M5 4h10l4 4v7a5 5 0 0 1-5 5H5z"), p("M15 4v4h4M9 13.5c.8 1 1.8 1.5 3 1.5", red = true)),
+        "flame" to listOf(
+            p("M12 3c3 3.5 6 6 6 10a6 6 0 0 1-12 0c0-2.5 1.5-4 3-5.5.3 2 1.3 3 2.5 3.5C11 8 11 5.5 12 3z"),
+            p("M12 21a2.5 2.5 0 0 1-2.5-2.5c0-1.5 1.2-2.3 2.5-3.5 1.3 1.2 2.5 2 2.5 3.5A2.5 2.5 0 0 1 12 21z", red = true),
+        ),
+        "estrela" to listOf(
+            p("M12 3l2.2 5.5L20 9l-4.5 3.8L17 19l-5-3.2L7 19l1.5-6.2L4 9l5.8-.5z"),
+            p(circle(12f, 12f, 1f), red = true, fill = true),
+        ),
+        "tela" to listOf(p(rrect(3f, 5f, 18f, 13f, 3f)), p("M10 9l5 2.5-5 2.5z", red = true), p("M8 21h8")),
+        "antenna" to listOf(
+            p("M8.5 6.5a5 5 0 0 0 0 7M15.5 6.5a5 5 0 0 1 0 7M5.5 4a8.5 8.5 0 0 0 0 12M18.5 4a8.5 8.5 0 0 1 0 12M12 11.5V21"),
+            p(circle(12f, 10f, 1.5f), red = true),
+        ),
+        "photos" to listOf(
+            p(rrect(7f, 7f, 13.5f, 13f, 2.5f)), p("M4 16.5V6a2.5 2.5 0 0 1 2.5-2.5H17"), p("M7 17l3.5-3.5 3 3 2-2 5 5"),
+            p(circle(16f, 11f, 1.3f), red = true),
+        ),
+        "ballot" to listOf(p("M4 11h16v9H4z"), p("M9 11V4h6v7"), p("M10.3 7.5l1.2 1.2 2.2-2.2", red = true)),
+        "doc" to listOf(p("M6 3h8l4 4v14H6z"), p("M14 3v4h4"), p("M9 12h6M9 16h4", red = true)),
+        "idcard" to listOf(
+            p(rrect(3f, 5f, 18f, 14f, 2.5f)), p(circle(8.5f, 10.5f, 2f)), p("M5.8 16c.6-1.4 1.6-2 2.7-2s2.1.6 2.7 2"),
+            p("M14 10h4M14 14h3", red = true),
+        ),
+        "chart" to listOf(p("M7 16v-5M12 16V7M17 16V8"), p("M4 20h16", red = true)),
+        "card" to listOf(p(rrect(3f, 6f, 18f, 12f, 2.5f)), p("M3 10h18", red = true), p("M7 14.5h4")),
+        "piggy" to listOf(
+            p("M5 11.5a6 5 0 0 1 11-2.8h2.5v3l1.5 1v3h-2l-1.5 2v2.3H14v-1.5h-4V20H7.5v-2.3A5.5 5.5 0 0 1 5 11.5z"),
+            p("M10 8h3", red = true),
+        ),
+        "wallet" to listOf(
+            p("M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"), p("M4 7l11-3v3"),
+            p(circle(16f, 13.5f, 1.2f), red = true),
+        ),
+        "trend" to listOf(p("M4 19h16"), p("M4 15l5-5 4 3 7-7"), p("M15 6h5v5", red = true)),
+        "coin" to listOf(
+            p(circle(12f, 12f, 8.5f)),
+            p("M14.5 9.5c-.5-.9-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-2-.6-2.5-1.5M12 6.5V8M12 16v1.5", red = true),
+        ),
+        "cards" to listOf(
+            p(rrect(3f, 8f, 15f, 11f, 2f)), p("M6 8V6a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-2"),
+            p("M3 12h15", red = true),
+        ),
+        "parcel" to listOf(p("M4 8l8-4 8 4v8l-8 4-8-4z"), p("M4 8l8 4 8-4M12 12v8"), p("M8 6l8 4", red = true)),
+        "hanger" to listOf(
+            p("M12 9L3.5 15a1.5 1.5 0 0 0 .9 2.7h15.2a1.5 1.5 0 0 0 .9-2.7L12 9V7.5"),
+            p("M12 7.5a2 2 0 1 1 2-2", red = true),
+        ),
+        "tag" to listOf(p("M3.5 12.5V4h8.5l8.5 8.5-8.5 8.5z"), p(circle(8f, 8f, 1.5f), red = true)),
+        "cart" to listOf(
+            p("M3 4h2.5l2.2 10.5h10.3L20 7.5H7"),
+            p(circle(9.5f, 18.5f, 1.5f), red = true), p(circle(16.5f, 18.5f, 1.5f), red = true),
+        ),
+        "plane" to listOf(
+            p("M12 3c.9 0 1.5.9 1.5 2v4.5l7 4v2l-7-2V18l2 1.5V21L12 20l-3.5 1v-1.5l2-1.5v-4.5l-7 2v-2l7-4V5c0-1.1.6-2 1.5-2z"),
+            p("M4.5 13.5l6-3.5M19.5 13.5l-6-3.5", red = true),
+        ),
+        "ticket" to listOf(p("M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4z"), p("M14.5 6v2M14.5 11v2M14.5 16v2", red = true)),
+        "compass" to listOf(p(circle(12f, 12f, 8.5f)), p("M15.5 8.5l-2 5-5 2 2-5z", red = true)),
+        "route" to listOf(
+            p("M6 17V9a3 3 0 0 1 6 0v6a3 3 0 0 0 6 0V9"),
+            p(circle(6f, 19f, 2f), red = true), p(circle(18f, 7f, 2f), red = true),
+        ),
+        "car" to listOf(
+            p("M4.5 16v-4.5L6.8 6.5h10.4l2.3 5V16z"), p("M4.5 11.5h15"),
+            p(circle(8f, 16f, 1.8f), red = true), p(circle(16f, 16f, 1.8f), red = true),
+        ),
+        "shield" to listOf(p("M12 3l8 3v6c0 4.5-3.5 7.5-8 9-4.5-1.5-8-4.5-8-9V6z"), p("M9 12l2 2 4-4", red = true)),
+        "target" to listOf(p(circle(12f, 12f, 8.5f)), p(circle(12f, 12f, 4.5f)), p(circle(12f, 12f, 1f), red = true, fill = true)),
+        "hub" to listOf(
+            p(circle(5f, 6f, 1.8f)), p(circle(19f, 6f, 1.8f)), p(circle(5f, 18f, 1.8f)), p(circle(19f, 18f, 1.8f)),
+            p("M6.4 7.2l3.8 3.4M17.6 7.2l-3.8 3.4M6.4 16.8l3.8-3.4M17.6 16.8l-3.8-3.4"),
+            p(circle(12f, 12f, 2.5f), red = true),
+        ),
+        "plug" to listOf(p("M9 3v5M15 3v5"), p("M6 8h12v3a6 6 0 0 1-12 0z"), p("M12 17v4", red = true)),
+        "wifi" to listOf(
+            p("M3 9.5a13 13 0 0 1 18 0M6 13a8.5 8.5 0 0 1 12 0M9 16.5a4 4 0 0 1 6 0"),
+            p(circle(12f, 19.5f, 0.8f), red = true, fill = true),
+        ),
+        "solar" to listOf(p("M4 14l2-8h12l2 8z"), p("M5 10h14M10 6l-1 8M14 6l1 8"), p("M12 14v4M8 20h8", red = true)),
+        "heart" to listOf(
+            p("M12 20s-7.5-4.5-7.5-10A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7.5 3c0 5.5-7.5 10-7.5 10z"),
+            p("M7 12h2.5l1.5-2.5 2 4 1.5-1.5H17", red = true),
+        ),
+        "dumbbell" to listOf(p("M6.5 8v8M17.5 8v8M3.5 10v4M20.5 10v4"), p("M6.5 12h11", red = true)),
+        "pulse" to listOf(p("M7 12l2-5 4 10 2-5h6"), p("M3 12h4", red = true)),
+        "aperture" to listOf(
+            p(circle(12f, 12f, 8.5f)),
+            p("M12 3.5l3.5 6M20.5 12h-7M16 19.5l-3.5-6M8 19.5l3.5-6M3.5 12h7M8 4.5l3.5 6", red = true),
+        ),
+        "galaxystore" to listOf(
+            p("M4 9h16l-1.5 11h-13z"), p("M8 9V7a4 4 0 0 1 8 0v2"),
+            p("M9.5 14.5c.8 1 1.6 1.5 2.5 1.5s1.7-.5 2.5-1.5", red = true),
+        ),
+        "lock" to listOf(p(rrect(5f, 10f, 14f, 10f, 2.5f)), p("M8 10V7a4 4 0 0 1 8 0v3"), p(circle(12f, 15f, 1.3f), red = true)),
+        "sliders" to listOf(p("M4 7h10M18 7h2M4 17h4M12 17h8"), p(circle(16f, 7f, 2f), red = true), p(circle(10f, 17f, 2f), red = true)),
+        "navbar" to listOf(
+            p(rrect(3f, 14.5f, 18f, 6f, 3f)), p("M12 3.5v7M9 7.5l3 3 3-3"),
+            p("M8 17.5h.01M12 17.5h.01M16 17.5h.01", red = true, width = 2.4f),
+        ),
+        "notif" to listOf(
+            p("M6 16v-5a6 6 0 0 1 9-5.2M18 11v5l1.5 2h-15"), p("M10 20.5a2 2 0 0 0 4 0"),
+            p(circle(18f, 6f, 2.2f), red = true, fill = true),
+        ),
+        "palette" to listOf(
+            p("M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.5-.8 1.5-1.5 0-1.5-1.5-1.8-1.5-3s1-1.5 2-1.5h2.5A4 4 0 0 0 20.5 11 8 7.5 0 0 0 12 3.5z"),
+            p(circle(8f, 11f, 1f), red = true), p(circle(11f, 7.5f, 1f), red = true), p(circle(15f, 8f, 1f), red = true),
         ),
     )
 

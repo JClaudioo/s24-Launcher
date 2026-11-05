@@ -102,8 +102,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            // visual claro: ícones escuros na barra de status e na de navegação
+            statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
 
@@ -164,7 +165,8 @@ class MainActivity : ComponentActivity() {
 
             Box(Modifier.fillMaxSize()) {
                 Image(
-                    painterResource(R.drawable.wallpaper),
+                    // versão clareada do papel de parede (o original escuro continua sendo o do sistema e do bloqueio)
+                    painterResource(R.drawable.wallpaper_claro),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),

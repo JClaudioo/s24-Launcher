@@ -17,6 +17,9 @@ enum class Category(val label: String, val glyph: String) {
     SOCIAL("Social", "users"),
     MIDIA("Mídia", "playc"),
     TRABALHO("Trabalho", "briefcase"),
+    DINHEIRO("Dinheiro", "bank"),
+    COMPRAS("Compras e viagens", "cart"),
+    CASA("Casa e saúde", "home"),
     FERRAMENTAS("Ferramentas", "wrench"),
     AJUSTES("Ajustes", "gear"),
 }
@@ -28,12 +31,12 @@ data class AppEntry(
     val category: Category,
     /** Nome do ícone desenhado à mão, se existir para este app. */
     val glyph: String?,
-    /** Camada monocromática do ícone do próprio app (ícones temáticos), já pintada de branco. */
+    /** Silhueta do ícone do próprio app (camada monocromática ou a frente do ícone), já pintada de escuro. */
     val mono: ImageBitmap?,
 )
 
 object KnownApps {
-    /** Pacote -> ícone desenhado. */
+    /** Pacote -> ícone desenhado (modelo 4: todos os apps do João têm desenho próprio). */
     val glyphs: Map<String, String> = mapOf(
         "com.whatsapp" to "chat",
         "com.whatsapp.w4b" to "chat",
@@ -46,20 +49,33 @@ object KnownApps {
         "org.telegram.messenger" to "send",
         "com.samsung.android.app.contacts" to "users",
         "com.google.android.contacts" to "users",
+        "com.discord" to "headset",
         "com.instagram.android" to "camsq",
         "com.twitter.android" to "x",
         "com.facebook.katana" to "users",
         "com.zhiliaoapp.musically" to "music",
         "com.ss.android.ugc.trill" to "music",
         "com.linkedin.android" to "briefcase",
+        "com.reddit.frontpage" to "chat",
+        "com.letterboxd.letterboxd" to "film",
+        "com.snowcorp.stickerly.android" to "sticker",
+        "com.tippingcanoe.pelando" to "flame",
         "com.google.android.apps.youtube.music" to "music",
         "com.spotify.music" to "music",
         "com.google.android.youtube" to "video",
         "com.sec.android.gallery3d" to "image",
-        "com.google.android.apps.photos" to "image",
+        "com.google.android.apps.photos" to "photos",
         "com.sec.android.app.camera" to "camera",
         "com.netflix.mediaclient" to "film",
         "com.sec.android.app.voicenote" to "mic",
+        "com.globo.globotv" to "tv",
+        "com.disney.disneyplus" to "estrela",
+        "com.wbd.stream" to "tela",
+        "com.stremio.one" to "playc",
+        "com.mm.droid.livetv.tvmais" to "antenna",
+        "io.stashteam.games.tracker.stashapp" to "game",
+        "com.google.android.apps.books" to "note",
+        "com.samsung.android.app.galaxyraw" to "camera",
         "com.microsoft.office.excel" to "sheet",
         "com.google.android.apps.docs.editors.sheets" to "sheet",
         "com.google.android.apps.docs" to "drive",
@@ -68,10 +84,57 @@ object KnownApps {
         "com.samsung.android.app.notes" to "note",
         "com.google.android.keep" to "note",
         "com.anthropic.claude" to "spark",
+        "com.samsung.android.app.reminder" to "bell",
+        "br.jus.tse.eleitoral.etitulo" to "ballot",
+        "br.gov.meugovbr" to "doc",
+        "br.gov.serpro.cnhe" to "idcard",
+        "br.gov.dataprev.carteiradigital" to "idcard",
+        "br.com.correios.preatendimento" to "parcel",
+        "com.joao.financas" to "chart",
+        "com.itau" to "bank",
+        "br.com.intermedium" to "card",
+        "br.gov.caixa.tem" to "piggy",
+        "com.mercadopago.wallet" to "wallet",
+        "br.com.xp.carteira" to "trend",
+        "br.gov.caixa.fgts.trabalhador" to "coin",
+        "com.samsung.android.spay" to "cards",
+        "com.nu.production" to "card",
+        "br.com.bb.android" to "bank",
+        "br.com.bradesco" to "bank",
+        "com.picpay" to "wallet",
+        "br.gov.caixa.loterias.apostas" to "ticket",
+        "br.com.livelo.app" to "star",
+        "com.amazon.mShop.android.shopping" to "parcel",
+        "com.alibaba.aliexpresshd" to "bag",
+        "com.zzkko" to "hanger",
+        "com.shopee.br" to "tag",
+        "com.mercadolibre" to "cart",
+        "com.airbnb.android" to "home",
+        "br.com.voeazul" to "plane",
+        "br.com.passagensimperdiveis" to "ticket",
+        "com.tripadvisor.tripadvisor" to "compass",
+        "com.waze" to "route",
+        "com.google.android.apps.maps" to "map",
+        "com.ubercab" to "car",
+        "com.samsung.shop" to "bag",
+        "com.samsung.android.oneconnect" to "hub",
+        "com.tuya.smartlife" to "bulb",
+        "com.xiaomi.smarthome" to "plug",
+        "br.com.badbit.gigabytetelecom" to "wifi",
+        "com.aiswei.international" to "solar",
+        "com.sec.android.app.shealth" to "heart",
+        "com.huami.watch.hmwatchmanager" to "watch",
+        "com.hasz.gymrats.app" to "dumbbell",
+        "br.com.fitastic.appaluno" to "pulse",
+        "com.vgfit.timerplus" to "timer",
+        "com.strava" to "pulse",
+        "com.samsung.android.app.watchmanager" to "watch",
+        "com.amazon.dee.app" to "speaker",
         "com.android.chrome" to "globe",
         "com.sec.android.app.sbrowser" to "globe",
-        "com.google.android.apps.maps" to "map",
-        "com.waze" to "map",
+        "com.brave.browser" to "globe",
+        "com.google.android.googlequicksearchbox" to "search",
+        "com.x8bit.bitwarden" to "shield",
         "com.sec.android.app.clockpackage" to "clock",
         "com.google.android.deskclock" to "clock",
         "com.sec.android.app.popupcalculator" to "calc",
@@ -79,16 +142,20 @@ object KnownApps {
         "com.sec.android.app.myfiles" to "folder",
         "com.google.android.apps.nbu.files" to "folder",
         "com.sec.android.daemonapp" to "sun",
+        "com.samsung.android.app.find" to "target",
+        "com.google.android.projection.gearhead" to "car",
+        "com.examobile.bubblelevel" to "sliders",
         "com.android.settings" to "gear",
         "com.android.vending" to "store",
-        "com.sec.android.app.samsungapps" to "bag",
-        "com.nu.production" to "bank",
-        "br.com.bb.android" to "bank",
-        "com.itau" to "bank",
-        "br.com.bradesco" to "bank",
-        "com.picpay" to "bank",
-        "br.com.intermedium" to "bank",
-        "com.mercadopago.wallet" to "bank",
+        "com.sec.android.app.samsungapps" to "galaxystore",
+        "com.samsung.android.goodlock" to "lock",
+        "com.samsung.android.qstuner" to "sliders",
+        "com.samsung.systemui.navillera" to "navbar",
+        "com.samsung.systemui.notilus" to "notif",
+        "com.samsung.android.themedesigner" to "palette",
+        "com.samsung.android.app.cameraassistant" to "aperture",
+        "com.samsung.android.app.homestar" to "home",
+        "com.samsung.systemui.lockstar" to "lock",
     )
 
     /** Pacote -> categoria padrão (antes de qualquer escolha do usuário). */
@@ -104,12 +171,17 @@ object KnownApps {
         "org.telegram.messenger" to Category.CONVERSAS,
         "com.samsung.android.app.contacts" to Category.CONVERSAS,
         "com.google.android.contacts" to Category.CONVERSAS,
+        "com.discord" to Category.CONVERSAS,
         "com.instagram.android" to Category.SOCIAL,
         "com.twitter.android" to Category.SOCIAL,
         "com.facebook.katana" to Category.SOCIAL,
         "com.zhiliaoapp.musically" to Category.SOCIAL,
         "com.ss.android.ugc.trill" to Category.SOCIAL,
         "com.linkedin.android" to Category.SOCIAL,
+        "com.reddit.frontpage" to Category.SOCIAL,
+        "com.letterboxd.letterboxd" to Category.SOCIAL,
+        "com.snowcorp.stickerly.android" to Category.SOCIAL,
+        "com.tippingcanoe.pelando" to Category.SOCIAL,
         "com.google.android.apps.youtube.music" to Category.MIDIA,
         "com.spotify.music" to Category.MIDIA,
         "com.google.android.youtube" to Category.MIDIA,
@@ -118,6 +190,14 @@ object KnownApps {
         "com.sec.android.app.camera" to Category.MIDIA,
         "com.netflix.mediaclient" to Category.MIDIA,
         "com.sec.android.app.voicenote" to Category.MIDIA,
+        "com.globo.globotv" to Category.MIDIA,
+        "com.disney.disneyplus" to Category.MIDIA,
+        "com.wbd.stream" to Category.MIDIA,
+        "com.stremio.one" to Category.MIDIA,
+        "com.mm.droid.livetv.tvmais" to Category.MIDIA,
+        "io.stashteam.games.tracker.stashapp" to Category.MIDIA,
+        "com.google.android.apps.books" to Category.MIDIA,
+        "com.samsung.android.app.galaxyraw" to Category.MIDIA,
         "com.microsoft.office.excel" to Category.TRABALHO,
         "com.google.android.apps.docs.editors.sheets" to Category.TRABALHO,
         "com.google.android.apps.docs" to Category.TRABALHO,
@@ -126,19 +206,78 @@ object KnownApps {
         "com.samsung.android.app.notes" to Category.TRABALHO,
         "com.google.android.keep" to Category.TRABALHO,
         "com.anthropic.claude" to Category.TRABALHO,
-        "com.nu.production" to Category.TRABALHO,
-        "br.com.bb.android" to Category.TRABALHO,
-        "com.itau" to Category.TRABALHO,
-        "br.com.bradesco" to Category.TRABALHO,
+        "com.samsung.android.app.reminder" to Category.TRABALHO,
+        "br.jus.tse.eleitoral.etitulo" to Category.TRABALHO,
+        "br.gov.meugovbr" to Category.TRABALHO,
+        "br.gov.serpro.cnhe" to Category.TRABALHO,
+        "br.gov.dataprev.carteiradigital" to Category.TRABALHO,
+        "br.com.correios.preatendimento" to Category.TRABALHO,
+        "com.joao.financas" to Category.DINHEIRO,
+        "com.itau" to Category.DINHEIRO,
+        "br.com.intermedium" to Category.DINHEIRO,
+        "br.gov.caixa.tem" to Category.DINHEIRO,
+        "com.mercadopago.wallet" to Category.DINHEIRO,
+        "br.com.xp.carteira" to Category.DINHEIRO,
+        "br.gov.caixa.fgts.trabalhador" to Category.DINHEIRO,
+        "com.samsung.android.spay" to Category.DINHEIRO,
+        "com.nu.production" to Category.DINHEIRO,
+        "br.com.bb.android" to Category.DINHEIRO,
+        "br.com.bradesco" to Category.DINHEIRO,
+        "com.picpay" to Category.DINHEIRO,
+        "br.gov.caixa.loterias.apostas" to Category.DINHEIRO,
+        "br.com.livelo.app" to Category.DINHEIRO,
+        "com.amazon.mShop.android.shopping" to Category.COMPRAS,
+        "com.alibaba.aliexpresshd" to Category.COMPRAS,
+        "com.zzkko" to Category.COMPRAS,
+        "com.shopee.br" to Category.COMPRAS,
+        "com.mercadolibre" to Category.COMPRAS,
+        "com.airbnb.android" to Category.COMPRAS,
+        "br.com.voeazul" to Category.COMPRAS,
+        "br.com.passagensimperdiveis" to Category.COMPRAS,
+        "com.tripadvisor.tripadvisor" to Category.COMPRAS,
+        "com.waze" to Category.COMPRAS,
+        "com.google.android.apps.maps" to Category.COMPRAS,
+        "com.ubercab" to Category.COMPRAS,
+        "com.samsung.shop" to Category.COMPRAS,
+        "com.samsung.android.oneconnect" to Category.CASA,
+        "com.tuya.smartlife" to Category.CASA,
+        "com.xiaomi.smarthome" to Category.CASA,
+        "br.com.badbit.gigabytetelecom" to Category.CASA,
+        "com.aiswei.international" to Category.CASA,
+        "com.sec.android.app.shealth" to Category.CASA,
+        "com.huami.watch.hmwatchmanager" to Category.CASA,
+        "com.hasz.gymrats.app" to Category.CASA,
+        "br.com.fitastic.appaluno" to Category.CASA,
+        "com.vgfit.timerplus" to Category.CASA,
+        "com.strava" to Category.CASA,
+        "com.samsung.android.app.watchmanager" to Category.CASA,
+        "com.amazon.dee.app" to Category.CASA,
         "com.android.chrome" to Category.FERRAMENTAS,
-        "com.google.android.apps.maps" to Category.FERRAMENTAS,
+        "com.sec.android.app.sbrowser" to Category.FERRAMENTAS,
+        "com.brave.browser" to Category.FERRAMENTAS,
+        "com.google.android.googlequicksearchbox" to Category.FERRAMENTAS,
+        "com.x8bit.bitwarden" to Category.FERRAMENTAS,
         "com.sec.android.app.clockpackage" to Category.FERRAMENTAS,
+        "com.google.android.deskclock" to Category.FERRAMENTAS,
         "com.sec.android.app.popupcalculator" to Category.FERRAMENTAS,
+        "com.google.android.calculator" to Category.FERRAMENTAS,
         "com.sec.android.app.myfiles" to Category.FERRAMENTAS,
+        "com.google.android.apps.nbu.files" to Category.FERRAMENTAS,
         "com.sec.android.daemonapp" to Category.FERRAMENTAS,
+        "com.samsung.android.app.find" to Category.FERRAMENTAS,
+        "com.google.android.projection.gearhead" to Category.FERRAMENTAS,
+        "com.examobile.bubblelevel" to Category.FERRAMENTAS,
         "com.android.settings" to Category.AJUSTES,
         "com.android.vending" to Category.AJUSTES,
         "com.sec.android.app.samsungapps" to Category.AJUSTES,
+        "com.samsung.android.goodlock" to Category.AJUSTES,
+        "com.samsung.android.qstuner" to Category.AJUSTES,
+        "com.samsung.systemui.navillera" to Category.AJUSTES,
+        "com.samsung.systemui.notilus" to Category.AJUSTES,
+        "com.samsung.android.themedesigner" to Category.AJUSTES,
+        "com.samsung.android.app.cameraassistant" to Category.AJUSTES,
+        "com.samsung.android.app.homestar" to Category.AJUSTES,
+        "com.samsung.systemui.lockstar" to Category.AJUSTES,
     )
 }
 
@@ -193,23 +332,48 @@ class AppRepository(private val context: Context) {
         }
     }
 
-    /** Pega a camada monocromática (ícones temáticos do Android 13+) e pinta de branco. */
+    /**
+     * Silhueta escura do ícone do app (para apps sem desenho próprio):
+     * 1) a camada monocromática (ícones temáticos do Android 13+);
+     * 2) senão, a frente do ícone adaptável pintada de escuro;
+     * 3) senão, o ícone antigo inteiro pintado de escuro.
+     * Se o resultado for um bloco cheio (logo vazado no meio) ou quase vazio, desiste (fica o desenho genérico).
+     */
     private fun monoFor(key: String, icon: () -> android.graphics.drawable.Drawable?): ImageBitmap? =
         monoCache.getOrPut(key) {
             runCatching {
-                val d = icon() as? AdaptiveIconDrawable ?: return@runCatching null
-                val mono = d.monochrome?.mutate() ?: return@runCatching null
-                val size = 144
-                val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-                val canvas = Canvas(bmp)
-                // A camada tem 108dp com a área útil nos 72dp centrais: amplia para preencher.
-                val extra = size / 4
-                mono.setBounds(-extra, -extra, size + extra, size + extra)
-                mono.setTint(android.graphics.Color.WHITE)
-                mono.draw(canvas)
-                bmp.asImageBitmap()
+                val d = icon() ?: return@runCatching null
+                val adaptive = d as? AdaptiveIconDrawable
+                // A camada adaptável tem 108dp com a área útil nos 72dp centrais: amplia para preencher.
+                adaptive?.monochrome?.let { silhueta(it, zoom = true, conferir = false) }
+                    ?: adaptive?.foreground?.let { silhueta(it, zoom = true, conferir = true) }
+                    ?: if (adaptive == null) silhueta(d, zoom = false, conferir = true) else null
             }.getOrNull()
         }
+
+    private fun silhueta(src: android.graphics.drawable.Drawable, zoom: Boolean, conferir: Boolean): ImageBitmap? {
+        val dr = src.constantState?.newDrawable()?.mutate() ?: src.mutate()
+        val size = 144
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val extra = if (zoom) size / 4 else -size / 10
+        dr.setBounds(-extra, -extra, size + extra, size + extra)
+        dr.setTintMode(android.graphics.PorterDuff.Mode.SRC_IN)
+        dr.setTint(INK)
+        dr.draw(canvas)
+        if (conferir) {
+            val px = IntArray(size * size)
+            bmp.getPixels(px, 0, size, 0, 0, size, size)
+            val cheios = px.count { (it ushr 24) > 128 }
+            if (cheios > size * size * 0.6f || cheios < size * size * 0.02f) return null
+        }
+        return bmp.asImageBitmap()
+    }
+
+    private companion object {
+        /** Mesma cor da tinta do launcher (Palette.Ink). */
+        const val INK = 0xFF121417.toInt()
+    }
 }
 
 object Launch {

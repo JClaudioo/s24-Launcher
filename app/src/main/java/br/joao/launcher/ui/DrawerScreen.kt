@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -124,22 +125,22 @@ fun DrawerScreen(apps: List<AppEntry>, actions: DrawerActions, visible: Boolean 
         apps.filter { it.category == tab }
     }
 
-    // Página de apps (ao lado da tela inicial): o papel de parede aparece bem escurecido ao fundo
+    // Página de apps (ao lado da tela inicial): o papel de parede aparece atrás de um véu claro
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0xDB0B0C0E)),
+            .background(Color(0xD1F1EFEB)),
     ) {
         Column(
             Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.ime))
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 14.dp),
         ) {
             Spacer(Modifier.height(18.dp))
 
             Row(
-                Modifier.fillMaxWidth().padding(start = 6.dp, bottom = 18.dp),
+                Modifier.fillMaxWidth().padding(start = 12.dp, bottom = 16.dp),
                 verticalAlignment = Alignment.Bottom,
             ) {
                 if (searching) {
@@ -167,7 +168,7 @@ fun DrawerScreen(apps: List<AppEntry>, actions: DrawerActions, visible: Boolean 
                 columns = GridCells.Fixed(5),
                 // a grade ocupa a tela toda e rola quando não cabe
                 modifier = Modifier.fillMaxWidth().weight(1f),
-                verticalArrangement = Arrangement.spacedBy(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 items(shown, key = { it.component.flattenToString() }) { app ->
@@ -176,25 +177,31 @@ fun DrawerScreen(apps: List<AppEntry>, actions: DrawerActions, visible: Boolean 
             }
 
             if (!searching) {
-                Spacer(Modifier.height(14.dp))
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x14FFFFFF)))
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp)) {
+                Spacer(Modifier.height(12.dp))
+                // abas das categorias numa barra de vidro, igual ao dock
+                val barShape = RoundedCornerShape(28.dp)
+                Row(
+                    Modifier.fillMaxWidth().height(60.dp).clip(barShape).background(Palette.Glass)
+                        .border(1.dp, Palette.GlassLine, barShape).padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     (listOf<Category?>(null) + Category.entries).forEach { c ->
                         val active = c == tab
                         Column(
-                            Modifier.weight(1f).height(52.dp).tap(c?.label ?: "Todos") { tab = c },
+                            Modifier.weight(1f).height(56.dp).tap(c?.label ?: "Todos") { tab = c },
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Glyph(c?.glyph ?: "all", 22.dp, tint = if (active) Palette.Ink else Palette.Ink.copy(alpha = 0.55f), accent = if (active) Palette.Red else Palette.Red.copy(alpha = 0.55f))
-                            Spacer(Modifier.height(7.dp))
+                            Glyph(c?.glyph ?: "all", 21.dp, tint = if (active) Palette.Ink else Palette.Ink.copy(alpha = 0.5f), accent = if (active) Palette.Red else Palette.Red.copy(alpha = 0.5f))
+                            Spacer(Modifier.height(6.dp))
                             Box(
-                                Modifier.width(18.dp).height(3.dp).clip(RoundedCornerShape(2.dp))
+                                Modifier.width(16.dp).height(3.dp).clip(RoundedCornerShape(2.dp))
                                     .background(if (active) Palette.Red else Color.Transparent),
                             )
                         }
                     }
                 }
+                Spacer(Modifier.height(4.dp))
             } else {
                 Spacer(Modifier.height(16.dp))
             }
@@ -259,36 +266,38 @@ private fun AppCell(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit)
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AppIcon(app, 32.dp)
-        Spacer(Modifier.height(8.dp))
-        Txt(app.label, 10.5.sp, weight = FontWeight.SemiBold, color = Palette.InkSoft, maxLines = 1)
+        AppIcon(app, 36.dp)
+        Spacer(Modifier.height(7.dp))
+        Txt(app.label, 10.5.sp, weight = FontWeight.Bold, color = Palette.InkSoft, maxLines = 1)
     }
 }
 
 /**
- * Ícone de app (2026-10): pastilha preta redonda com o desenho em linha branca e detalhe vermelho.
+ * Ícone de app (modelo 4, 2026-11): pastilha branca redonda com o desenho em linha escura e detalhe vermelho.
+ * Sem desenho próprio: a silhueta escura do ícone do app; sem silhueta, um desenho genérico (nunca a letra).
  * [size] é o tamanho do desenho; a pastilha tem 1,5x.
  */
 @Composable
 fun AppIcon(app: AppEntry, size: Dp) {
-    Pastilha(size * 1.5f, redDot = app.glyph == null) {
+    Pastilha(size * 1.5f) {
         when {
             app.glyph != null -> Glyph(app.glyph, size * 0.72f)
             app.mono != null -> Image(app.mono, contentDescription = null, modifier = Modifier.size(size * 0.82f))
-            else -> Txt(app.label.take(1).uppercase(), (size.value * 0.5f).sp, family = Fonts.Tech, weight = FontWeight.SemiBold)
+            else -> Glyph("app", size * 0.72f)
         }
     }
 }
 
-/** Fundo escuro redondo dos ícones; [redDot] põe o ponto vermelho no canto (apps sem desenho próprio). */
+/** Pastilha branca redonda dos ícones; [redDot] põe o ponto vermelho no canto. */
 @Composable
 fun Pastilha(diameter: Dp, redDot: Boolean = false, content: @Composable () -> Unit) {
     Box(
         Modifier
             .size(diameter)
+            .shadow(6.dp, CircleShape, clip = false, ambientColor = Color(0x2E1E2024), spotColor = Color(0x2E1E2024))
             .clip(CircleShape)
-            .background(Color(0xE00A0A0C))
-            .border(1.dp, Palette.Ink.copy(alpha = 0.14f), CircleShape),
+            .background(Palette.Card)
+            .border(1.dp, Palette.Ink.copy(alpha = 0.06f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         content()
@@ -308,8 +317,8 @@ private fun OptionsDialog(title: String, onDismiss: () -> Unit, options: List<Pa
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF17181B))
-                .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(24.dp))
+                .background(Color(0xFFF7F5F1))
+                .border(1.dp, Color(0x14121417), RoundedCornerShape(24.dp))
                 .padding(vertical = 14.dp),
         ) {
             Txt(title, 18.sp, family = Fonts.Tech, weight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp))

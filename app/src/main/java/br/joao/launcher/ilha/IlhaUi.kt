@@ -42,11 +42,38 @@ import br.joao.launcher.data.Seguidos
 import br.joao.launcher.media.NowPlaying
 import br.joao.launcher.ui.Escudo
 import br.joao.launcher.ui.Fonts
-import br.joao.launcher.ui.Glyph
-import br.joao.launcher.ui.Palette
-import br.joao.launcher.ui.Txt
 import br.joao.launcher.ui.tap
 import kotlinx.coroutines.delay
+
+/** A ilha continua escura (fica em volta da câmera), mesmo com o launcher claro. */
+private object Palette {
+    val Ink = Color(0xFFF4F6F8)
+    val InkSoft = Color(0xD1F4F6F8)
+    val InkMuted = Color(0x9EF4F6F8)
+    val Red = Color(0xFFE0352C)
+}
+
+@Composable
+private fun Txt(
+    text: String,
+    size: androidx.compose.ui.unit.TextUnit,
+    modifier: Modifier = Modifier,
+    family: androidx.compose.ui.text.font.FontFamily = Fonts.Body,
+    weight: FontWeight = FontWeight.Medium,
+    color: Color = Palette.Ink,
+    lineHeight: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
+    letterSpacing: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
+    maxLines: Int = Int.MAX_VALUE,
+) = br.joao.launcher.ui.Txt(text, size, modifier, family, weight, color, lineHeight, letterSpacing, maxLines)
+
+@Composable
+private fun Glyph(
+    name: String,
+    size: androidx.compose.ui.unit.Dp = 24.dp,
+    modifier: Modifier = Modifier,
+    tint: Color = Palette.Ink,
+    accent: Color = Palette.Red,
+) = br.joao.launcher.ui.Glyph(name, size, modifier, tint, accent)
 
 private val Preto = Color(0xFF050506)
 private val Linha = Color(0x24F4F6F8)

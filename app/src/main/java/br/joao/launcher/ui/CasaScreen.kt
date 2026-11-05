@@ -106,55 +106,50 @@ private fun SectionLabel(glyph: String, text: String, chevron: Boolean = false, 
 @Composable
 fun CasaWidget(casa: CasaState?, onOpen: () -> Unit, onNight: () -> Unit, modifier: Modifier = Modifier) {
     val home = casa != null
+    // Faixa branca (modelo 4): título e os três itens lado a lado.
     // Toque abre o cartão; toque longo apaga a tela do Echo (modo noturno, 3.2)
+    val shape = RoundedCornerShape(22.dp)
     Column(
         modifier
-            .alpha(if (home) 1f else 0.45f)
+            .clip(shape)
+            .background(Palette.Card)
+            .alpha(if (home) 1f else 0.6f)
             .semantics { contentDescription = "Casa: ar, luz e música. Toque longo: apaga ou acende a tela do Echo" }
-            .pointerInput(Unit) { detectTapGestures(onTap = { onOpen() }, onLongPress = { onNight() }) },
+            .pointerInput(Unit) { detectTapGestures(onTap = { onOpen() }, onLongPress = { onNight() }) }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Rule))
-        Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Txt("CASA", TechLabel, family = Fonts.Tech, weight = FontWeight.SemiBold, color = Palette.InkMuted, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
+            Txt("CASA", 10.5.sp, family = Fonts.Tech, weight = FontWeight.SemiBold, color = Palette.InkMuted, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
             Box(Modifier.size(6.dp).clip(CircleShape).background(if (home) Palette.Red else Palette.Ink.copy(alpha = 0.35f)))
             Spacer(Modifier.width(5.dp))
-            Txt(if (casa?.pairing == true) "Permitir no Echo" else if (casa?.night == true) "Echo apagado" else if (home) "Echo" else "Fora de casa", 10.5.sp, weight = FontWeight.SemiBold, color = Palette.InkMuted)
+            Txt(if (casa?.pairing == true) "Permitir no Echo" else if (casa?.night == true) "Echo apagado" else if (home) "Echo" else "Fora de casa", 10.5.sp, weight = FontWeight.Bold, color = Palette.InkMuted)
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
         val acText = when {
             casa == null -> "—"
             !casa.acConfigured -> "—"
             casa.acOn -> "${casa.acTarget}° ${casa.acModeLabel}"
             else -> "Desligado"
         }
-        WidgetRow("snow", "Ar", acText, big = true, valueColor = if (casa?.acOn == true) Palette.Ink else Palette.InkMuted)
-        Spacer(Modifier.height(12.dp))
-        WidgetRow("bulb", "Luz", "em breve", modifier = Modifier.alpha(0.55f))
-        Spacer(Modifier.height(12.dp))
-        // Só a música do Echo; a do celular fica no player da tela inicial
         val playing = casa?.musicPlaying == true
-        WidgetRow("speaker", "Música", if (playing) "tocando" else "parada", valueColor = if (playing) Palette.Red else Palette.InkMuted)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FaixaItem("snow", acText, big = casa?.acOn == true, color = if (casa?.acOn == true) Palette.Ink else Palette.InkMuted, modifier = Modifier.weight(1f))
+            FaixaItem("bulb", "em breve", color = Palette.Ink, modifier = Modifier.weight(1f).alpha(0.55f))
+            // Só a música do Echo; a do celular fica no player da tela inicial
+            FaixaItem("speaker", if (playing) "tocando" else "parada", color = if (playing) Palette.RedText else Palette.InkMuted, modifier = Modifier.weight(1f))
+        }
     }
 }
 
 @Composable
-private fun WidgetRow(
-    glyph: String,
-    label: String,
-    value: String,
-    big: Boolean = false,
-    valueColor: Color = Palette.Ink,
-    modifier: Modifier = Modifier,
-) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Glyph(glyph, 20.dp)
-        Spacer(Modifier.width(10.dp))
-        Txt(label, 11.5.sp, weight = FontWeight.SemiBold, color = Palette.InkSoft, modifier = Modifier.weight(1f))
+private fun FaixaItem(glyph: String, value: String, color: Color, modifier: Modifier = Modifier, big: Boolean = false) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Glyph(glyph, 19.dp)
+        Spacer(Modifier.width(7.dp))
         if (big) {
-            Txt(value, 15.sp, family = Fonts.Display, weight = FontWeight.ExtraBold, color = valueColor, maxLines = 1)
+            Txt(value, 14.sp, family = Fonts.Display, weight = FontWeight.ExtraBold, color = color, maxLines = 1)
         } else {
-            Txt(value, 11.5.sp, weight = FontWeight.Bold, color = valueColor, maxLines = 1)
+            Txt(value, 11.5.sp, weight = FontWeight.ExtraBold, color = color, maxLines = 1)
         }
     }
 }
@@ -179,7 +174,7 @@ fun CasaSheet(casa: CasaState?, phone: NowPlaying?, actions: CasaActions, tv: Tv
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0xB8050506))
+            .background(Color(0x66121417))
             .pointerInput(Unit) { detectTapGestures { actions.close() } },
     ) {
         Column(
@@ -189,7 +184,7 @@ fun CasaSheet(casa: CasaState?, phone: NowPlaying?, actions: CasaActions, tv: Tv
                 .padding(top = 54.dp)
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .background(Palette.Panel)
-                .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .border(1.dp, Color(0x14121417), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .pointerInput(Unit) {
                     // Tocar dentro do cartão não fecha; arrastar para baixo fecha
                     var total = 0f
@@ -334,7 +329,7 @@ private fun ColumnScope.Hub(casa: CasaState?, phone: NowPlaying?, actions: CasaA
 
     Spacer(Modifier.weight(1f))
     Spacer(Modifier.height(18.dp))
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x14FFFFFF)))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x14121417)))
     Spacer(Modifier.height(14.dp))
     Row(Modifier.fillMaxWidth().alpha(if (casa != null) 1f else 0.4f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         SceneButton("moon", "Dormir", Modifier.weight(1f)) { if (casa != null) actions.sceneSleep() }
@@ -539,7 +534,7 @@ private fun TempRuler(target: Int, on: Boolean, onChange: (Int) -> Unit) {
                 },
             contentAlignment = Alignment.CenterStart,
         ) {
-            Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0x38F4F6F8)))
+            Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0x38121417)))
             Box(Modifier.fillMaxWidth(frac).height(2.dp).background(if (on) Palette.Red else Palette.Ink.copy(alpha = 0.4f)))
             Box(Modifier.padding(start = (trackW - 24.dp) * frac).size(24.dp).clip(CircleShape).background(Palette.Ink))
         }
@@ -624,14 +619,14 @@ private fun AlarmRow(a: EchoAlarm, actions: CasaActions) {
         }
         // Chave liga/desliga
         Box(Modifier.size(52.dp, 44.dp).tap("Ligar ou desligar o despertador das ${a.time}") { actions.alarmToggle(a) }, contentAlignment = Alignment.Center) {
-            Box(Modifier.size(44.dp, 26.dp).clip(RoundedCornerShape(13.dp)).background(if (a.enabled) Palette.Red else Color(0x38F4F6F8))) {
+            Box(Modifier.size(44.dp, 26.dp).clip(RoundedCornerShape(13.dp)).background(if (a.enabled) Palette.Red else Color(0x38121417))) {
                 Box(
                     Modifier.padding(start = if (a.enabled) 21.dp else 3.dp, top = 3.dp).size(20.dp).clip(CircleShape).background(Palette.Ink),
                 )
             }
         }
     }
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x14FFFFFF)))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x14121417)))
 }
 
 @Composable
@@ -667,7 +662,7 @@ private fun TimerSection(casa: CasaState, actions: CasaActions) {
             )
             Spacer(Modifier.height(6.dp))
             val frac = if (casa.timerTotalMs > 0) (now.toFloat() / casa.timerTotalMs).coerceIn(0f, 1f) else 0f
-            Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0x33F4F6F8))) {
+            Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0x33121417))) {
                 Box(Modifier.fillMaxWidth(frac).height(3.dp).background(Palette.Red))
             }
         }
@@ -730,7 +725,7 @@ private fun VolumeBar(value: Int, onChange: (Int) -> Unit, modifier: Modifier) {
                 },
             contentAlignment = Alignment.CenterStart,
         ) {
-            Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0x38F4F6F8)))
+            Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0x38121417)))
             Box(Modifier.fillMaxWidth(frac).height(2.dp).background(Palette.Red))
         }
     }

@@ -66,7 +66,7 @@ import br.joao.launcher.data.Financas
 import br.joao.launcher.data.FinancasRepository
 import kotlinx.coroutines.launch
 
-private val Chip = Color(0x14F4F6F8)
+private val Chip = Color(0x14121417)
 private const val OCULTO = "R$ •••"
 
 // ------------------------------------------------------------------ pílula da tela inicial
@@ -74,20 +74,17 @@ private const val OCULTO = "R$ •••"
 /** Pílula "Finanças": toque = resumo do mês; toque longo = lançar direto. */
 @Composable
 fun FinancasPill(onClick: () -> Unit, onLongPress: () -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(22.dp)
     Row(
-        Modifier.height(40.dp).clip(shape).background(Color(0xD90A0A0C)).border(1.dp, Color(0x24F4F6F8), shape)
+        Modifier.height(44.dp).clip(shape).background(Palette.Glass).border(1.dp, Palette.GlassLine, shape)
             .semantics { contentDescription = "Abrir finanças. Toque longo para lançar um gasto" }
             .pointerInput(Unit) { detectTapGestures(onTap = { onClick() }, onLongPress = { onLongPress() }) }
-            .padding(start = 7.dp, end = 16.dp),
+            .padding(start = 10.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(26.dp).clip(CircleShape).background(Color(0xFF16171A)).border(1.dp, Color(0x24F4F6F8), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) { Glyph("bank", 16.dp) }
+        Glyph("bank", 20.dp)
         Spacer(Modifier.width(9.dp))
-        Txt("Finanças", 14.sp, weight = FontWeight.Bold)
+        Txt("Finanças", 14.sp, weight = FontWeight.ExtraBold)
     }
 }
 
@@ -109,7 +106,7 @@ fun FinancasSheet(
     BackHandler(enabled = lancando && !comecarLancando) { lancando = false }
 
     Box(
-        Modifier.fillMaxSize().background(Color(0xB8050506)).pointerInput(Unit) { detectTapGestures { close() } },
+        Modifier.fillMaxSize().background(Color(0x66121417)).pointerInput(Unit) { detectTapGestures { close() } },
     ) {
         Column(
             Modifier
@@ -118,7 +115,7 @@ fun FinancasSheet(
                 .padding(top = 54.dp)
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .background(Palette.Panel)
-                .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .border(1.dp, Color(0x14121417), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .pointerInput(Unit) {
                     var total = 0f
                     detectVerticalDragGestures(
@@ -179,7 +176,7 @@ private fun Resumo(r: FinResumo, mostrar: Boolean, alternar: () -> Unit, lancar:
                 Txt(c.nome, 13.5.sp, color = if (c.situacao == "sem gastos") Palette.InkMuted else Palette.InkSoft, modifier = Modifier.weight(1f))
                 Txt(
                     if (c.situacao == "fechada") "fechada ✓" else c.situacao, 11.5.sp, weight = FontWeight.SemiBold,
-                    color = when (c.situacao) { "fechada" -> Color(0xFF8EE0B5); "aberta" -> Color(0xFFFF9A94); else -> Palette.InkMuted },
+                    color = when (c.situacao) { "fechada" -> Color(0xFF1E7A4C); "aberta" -> Color(0xFFB0201A); else -> Palette.InkMuted },
                 )
                 if (c.situacao != "sem gastos") {
                     Spacer(Modifier.width(10.dp))
@@ -189,7 +186,7 @@ private fun Resumo(r: FinResumo, mostrar: Boolean, alternar: () -> Unit, lancar:
         }
         if (r.faltam.isNotEmpty()) {
             Txt(
-                "Falta fechar ${r.faltam.joinToString(", ")}. Depois o mês vira sozinho.", 12.sp, color = Color(0xFFFF9A94),
+                "Falta fechar ${r.faltam.joinToString(", ")}. Depois o mês vira sozinho.", 12.sp, color = Color(0xFFB0201A),
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Palette.Red.copy(alpha = 0.12f)).padding(10.dp),
             )
         }
@@ -202,7 +199,7 @@ private fun Resumo(r: FinResumo, mostrar: Boolean, alternar: () -> Unit, lancar:
                 r.pessoas.forEach { p ->
                     val parte = if (r.gasto > 0) (p.valor * 100 / r.gasto).toInt() else 0
                     Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(1.dp, Color(0x24F4F6F8), RoundedCornerShape(14.dp))
+                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(1.dp, Color(0x24121417), RoundedCornerShape(14.dp))
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                     ) {
                         Txt("${p.nome} $parte%", 11.5.sp, weight = FontWeight.SemiBold, color = Palette.InkSoft)

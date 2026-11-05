@@ -52,28 +52,25 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val ptBR = Locale("pt", "BR")
-private val Apagado = Color(0x73F4F6F8)
-private val Fundo = Color(0xFF050506)
-private val CartaoBg = Color(0x0BF4F6F8)
-private val CartaoLinha = Color(0x17F4F6F8)
+private val Apagado = Color(0x9E121417)
+private val Fundo = Color(0xFFF1EFEB)
+private val CartaoBg = Color(0xE0FFFFFF)
+private val CartaoLinha = Color(0x17121417)
 
 // ------------------------------------------------------------------ pílula "Esportes" (tela inicial)
 
 /** Pílula pequena, do tamanho do widget do Google. O pontinho vermelho = jogo seguido rolando. */
 @Composable
 fun EsportesPill(aoVivoSeguido: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(22.dp)
     Row(
-        Modifier.height(40.dp).clip(shape).background(Color(0xD90A0A0C)).border(1.dp, Color(0x24F4F6F8), shape)
-            .tap("Abrir esportes", onClick).padding(start = 7.dp, end = 16.dp),
+        Modifier.height(44.dp).clip(shape).background(Palette.Glass).border(1.dp, Palette.GlassLine, shape)
+            .tap("Abrir esportes", onClick).padding(start = 10.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(26.dp).clip(CircleShape).background(Fundo).border(1.dp, Color(0x24F4F6F8), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) { Glyph("sp_fut", 16.dp) }
+        Glyph("sp_fut", 20.dp)
         Spacer(Modifier.width(9.dp))
-        Txt("Esportes", 14.sp, weight = FontWeight.Bold)
+        Txt("Esportes", 14.sp, weight = FontWeight.ExtraBold)
         if (aoVivoSeguido) {
             Spacer(Modifier.width(8.dp))
             Box(Modifier.size(6.dp).clip(CircleShape).background(Palette.Red))
@@ -116,14 +113,14 @@ fun ProximoCard(t: TimeFixo, g: Game?, pos: Posicao?, abrirTabela: (String) -> U
                     modifier = Modifier.weight(1f))
                 g.channels.take(2).forEach { c ->
                     Spacer(Modifier.width(5.dp))
-                    Txt(c, 11.sp, weight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(11.dp)).background(Color(0x1AF4F6F8))
+                    Txt(c, 11.sp, weight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(11.dp)).background(Color(0x1A121417))
                         .padding(horizontal = 8.dp, vertical = 4.dp))
                 }
             }
         }
         if (pos != null) {
             Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1AF4F6F8)))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1A121417)))
             Row(Modifier.fillMaxWidth().padding(top = 10.dp).tap("Ver a tabela") { abrirTabela(pos.tabela) },
                 verticalAlignment = Alignment.CenterVertically) {
                 Txt("${pos.pos}º", 15.sp, family = Fonts.Display, weight = FontWeight.Black)
@@ -178,10 +175,10 @@ private fun Topo(titulo: String, sub: String, voltar: () -> Unit, direita: @Comp
 private fun Chip(texto: String, on: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
     Box(
-        Modifier.height(36.dp).clip(shape).background(if (on) Palette.Ink else Color(0x0DF4F6F8))
-            .border(1.dp, if (on) Palette.Ink else Color(0x24F4F6F8), shape).tap(texto, onClick).padding(horizontal = 14.dp),
+        Modifier.height(36.dp).clip(shape).background(if (on) Palette.Ink else Color(0x0D121417))
+            .border(1.dp, if (on) Palette.Ink else Color(0x24121417), shape).tap(texto, onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
-    ) { Txt(texto, 13.sp, weight = FontWeight.Bold, color = if (on) Color(0xFF0B0C0E) else Palette.Ink) }
+    ) { Txt(texto, 13.sp, weight = FontWeight.Bold, color = if (on) Color(0xFFF4F2EE) else Palette.Ink) }
 }
 
 // ------------------------------------------------------------------ tabela
@@ -341,7 +338,7 @@ fun DetalheScreen(extras: ExtrasRepository, repo: JogosRepository, inicial: Game
                             Txt(l.min, 12.5.sp, color = Palette.InkMuted, modifier = Modifier.width(44.dp))
                             if (l.gol) Glyph("ball", 16.dp)
                             else Box(Modifier.width(10.dp).height(14.dp).clip(RoundedCornerShape(2.dp))
-                                .background(if (l.vermelho) Palette.Red else Color(0xFFEF9F27)))
+                                .background(if (l.vermelho) Palette.Red else Color(0xFFB86E00)))
                             Spacer(Modifier.width(10.dp))
                             Txt("${if (l.gol) "Gol" else if (l.vermelho) "Vermelho" else "Amarelo"} · ${l.quem}", 13.5.sp,
                                 weight = if (l.gol) FontWeight.ExtraBold else FontWeight.Medium,
@@ -383,11 +380,11 @@ fun DetalheScreen(extras: ExtrasRepository, repo: JogosRepository, inicial: Game
                             val vb = e.b.replace(",", ".").trimEnd('%').toFloatOrNull() ?: 0f
                             val tot = (va + vb).takeIf { it > 0f } ?: 1f
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x26F4F6F8)),
+                                Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x26121417)),
                                     contentAlignment = Alignment.CenterEnd) {
                                     Box(Modifier.fillMaxWidth(va / tot).height(5.dp).background(Palette.Red))
                                 }
-                                Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x26F4F6F8)),
+                                Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x26121417)),
                                     contentAlignment = Alignment.CenterStart) {
                                     Box(Modifier.fillMaxWidth(vb / tot).height(5.dp).background(Palette.Ink))
                                 }
@@ -398,7 +395,7 @@ fun DetalheScreen(extras: ExtrasRepository, repo: JogosRepository, inicial: Game
             }
             item {
                 Row(
-                    Modifier.padding(20.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, Color(0x2EF4F6F8), RoundedCornerShape(14.dp))
+                    Modifier.padding(20.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, Color(0x2E121417), RoundedCornerShape(14.dp))
                         .tap("Ver no Google") { google(g) }.padding(vertical = 12.dp),
                     horizontalArrangement = Arrangement.Center,
                 ) { Txt("Ver no Google ›", 13.5.sp, weight = FontWeight.Bold) }

@@ -8,17 +8,35 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import br.joao.launcher.R
 
+/**
+ * Visual claro (modelo 4, 2026-11): tinta quase preta sobre papel/vidro claro, detalhe vermelho.
+ * [Night] é a cor "inversa" da tinta: texto e ícones em cima de um fundo [Ink].
+ */
 object Palette {
-    val Ink = Color(0xFFF4F6F8)
-    val InkSoft = Color(0xD1F4F6F8)
-    val InkMuted = Color(0x9EF4F6F8)
-    val Rule = Color(0x29FFFFFF)
-    val Red = Color(0xFFE0352C)
-    val Night = Color(0xFF0B0C0E)
-    val Panel = Color(0xFF0F1012)
-    val PillBg = Color(0xF2F4F6F8)
-    val PillInk = Color(0xFF10161E)
-    val PillInkSoft = Color(0xFF3A434E)
+    val Ink = Color(0xFF121417)
+    val InkSoft = Color(0xFF2C3036)
+    val InkMuted = Color(0xFF4A4F57)
+    val Rule = Color(0x2E121417)
+    val Red = Color(0xFFC8261B)
+    /** Vermelho para texto pequeno (contraste melhor no claro). */
+    val RedText = Color(0xFFB0201A)
+    val Night = Color(0xFFF4F2EE)
+    /** Fundo das folhas (Casa, Finanças) e diálogos. */
+    val Panel = Color(0xFFF7F5F1)
+    /** Fundo liso de telas inteiras (Jogos, gaveta sem papel de parede). */
+    val Paper = Color(0xFFF1EFEB)
+    /** Vidro: pílulas, dock, pesquisa, abas da gaveta. */
+    val Glass = Color(0xA6FFFFFF)
+    val GlassLine = Color(0xD9FFFFFF)
+    /** Cartões brancos (baterias, Casa, ícones). */
+    val Card = Color(0xE0FFFFFF)
+    /** Trilho de barras de progresso. */
+    val Track = Color(0x24121417)
+    /** Escurecido atrás das folhas. */
+    val Scrim = Color(0x66121417)
+    val PillBg = Glass
+    val PillInk = Ink
+    val PillInkSoft = InkMuted
 }
 
 @OptIn(ExperimentalTextApi::class)

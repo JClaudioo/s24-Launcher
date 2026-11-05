@@ -63,9 +63,9 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 private val ptBR = Locale("pt", "BR")
-private val Faint = Color(0x73F4F6F8)
-private val CardBg = Color(0x0BF4F6F8)
-private val CardLine = Color(0x17F4F6F8)
+private val Faint = Color(0x9E121417)
+private val CardBg = Color(0xE0FFFFFF)
+private val CardLine = Color(0x17121417)
 
 // ------------------------------------------------------------------ escudos (cache na memória e no disco)
 
@@ -97,7 +97,7 @@ fun Escudo(url: String?, abbr: String, size: Dp, dim: Boolean = false) {
         if (url != null && img == null) img = withContext(Dispatchers.IO) { Logos.load(ctx.applicationContext, url) }
     }
     Box(
-        Modifier.size(size).clip(CircleShape).background(Color(if (dim) 0x14F4F6F8 else 0x24F4F6F8)),
+        Modifier.size(size).clip(CircleShape).background(Color(if (dim) 0x14121417 else 0x24121417)),
         contentAlignment = Alignment.Center,
     ) {
         val i = img
@@ -122,8 +122,8 @@ fun JogosCard(day: JogosDay?, onOpen: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (liveSp) Brush.verticalGradient(listOf(Color(0x2EE0352C), Color(0xD90A0A0C))) else Brush.verticalGradient(listOf(Color(0xC70A0A0C), Color(0xC70A0A0C))))
-            .border(if (liveSp) 1.5.dp else 1.dp, if (liveSp) Palette.Red.copy(alpha = 0.6f) else Color(0x24F4F6F8), shape)
+            .background(if (liveSp) Brush.verticalGradient(listOf(Color(0x2EE0352C), Color(0xD9FFFFFF))) else Brush.verticalGradient(listOf(Color(0xC7FFFFFF), Color(0xC7FFFFFF))))
+            .border(if (liveSp) 1.5.dp else 1.dp, if (liveSp) Palette.Red.copy(alpha = 0.6f) else Color(0x24121417), shape)
             .tap("Abrir Jogos", onOpen)
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
@@ -270,7 +270,7 @@ private fun JogosSheetConteudo(
     val sections = if (f == null) allSections else allSections.filter { it.first == f }
     val showSp = sp != null && (f == null || f == Sport.FUTEBOL)
 
-    Box(Modifier.fillMaxSize().background(Color(0xFF050506))) {
+    Box(Modifier.fillMaxSize().background(Color(0xFFF1EFEB))) {
         LazyColumn(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars),
         ) {
@@ -307,7 +307,7 @@ private fun JogosSheetConteudo(
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(
-                        Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0x0FF4F6F8))
+                        Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0x0F121417))
                             .tap("Abrir a tabela") { abrirTabela(br.joao.launcher.data.TABELAS.first().first) }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -386,19 +386,19 @@ private fun SportChips(
                 val shape = RoundedCornerShape(20.dp)
                 Row(
                     Modifier.height(40.dp).clip(shape)
-                        .background(if (aoVivo) Palette.Red else Color(0x0DF4F6F8))
+                        .background(if (aoVivo) Palette.Red else Color(0x0D121417))
                         .border(1.dp, if (aoVivo) Palette.Red else Palette.Red.copy(alpha = 0.5f), shape)
                         .tap("Só ao vivo", toggleVivo).padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (aoVivo) Color(0xFF0B0C0E) else Palette.Red))
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (aoVivo) Color(0xFFF4F2EE) else Palette.Red))
                     Spacer(Modifier.width(7.dp))
-                    Txt("Ao vivo", 13.sp, weight = FontWeight.Bold, color = if (aoVivo) Color(0xFF0B0C0E) else Palette.Ink)
+                    Txt("Ao vivo", 13.sp, weight = FontWeight.Bold, color = if (aoVivo) Color(0xFFF4F2EE) else Palette.Ink)
                     Spacer(Modifier.width(6.dp))
-                    Txt(liveTotal.toString(), 11.sp, weight = FontWeight.ExtraBold, color = if (aoVivo) Color(0x8C0B0C0E) else Palette.Red)
+                    Txt(liveTotal.toString(), 11.sp, weight = FontWeight.ExtraBold, color = if (aoVivo) Color(0x8CF4F2EE) else Palette.Red)
                 }
             }
-            item { Box(Modifier.width(1.dp).height(20.dp).background(Color(0x2EF4F6F8))) }
+            item { Box(Modifier.width(1.dp).height(20.dp).background(Color(0x2E121417))) }
         }
         item {
             SportChip("all", "Todos", games.size, games.any { it.state == GameState.LIVE }, selected == null) { pick(null) }
@@ -417,24 +417,24 @@ private fun SportChip(glyph: String, name: String, count: Int, live: Boolean, on
         Modifier
             .height(40.dp)
             .clip(shape)
-            .background(if (on) Palette.Ink else Color(0x0DF4F6F8))
-            .border(1.dp, if (on) Palette.Ink else Color(0x24F4F6F8), shape)
+            .background(if (on) Palette.Ink else Color(0x0D121417))
+            .border(1.dp, if (on) Palette.Ink else Color(0x24121417), shape)
             .tap(name, onClick)
             .padding(start = 7.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(26.dp).clip(CircleShape).background(if (on) Color(0xFF0B0C0E) else Color(0xE60A0A0C)),
+            Modifier.size(26.dp).clip(CircleShape).background(if (on) Color(0xFFF4F2EE) else Color(0xE6FFFFFF)),
             contentAlignment = Alignment.Center,
         ) { Glyph(glyph, 16.dp) }
         Spacer(Modifier.width(7.dp))
-        Txt(name, 13.sp, weight = FontWeight.Bold, color = if (on) Color(0xFF0B0C0E) else Palette.Ink, maxLines = 1)
+        Txt(name, 13.sp, weight = FontWeight.Bold, color = if (on) Color(0xFFF4F2EE) else Palette.Ink, maxLines = 1)
         Spacer(Modifier.width(6.dp))
         Txt(
             count.toString(), 11.sp, weight = FontWeight.ExtraBold,
             color = when {
                 live -> Palette.Red
-                on -> Color(0x8C0B0C0E)
+                on -> Color(0x8CF4F2EE)
                 else -> Faint
             },
         )
@@ -448,13 +448,13 @@ private fun DayPill(d: LocalDate, isToday: Boolean, selected: Boolean, modifier:
         modifier
             .height(54.dp)
             .clip(shape)
-            .background(if (selected) Palette.Ink else Color(0x0DF4F6F8))
-            .border(1.dp, if (selected) Palette.Ink else Color(0x1AF4F6F8), shape)
+            .background(if (selected) Palette.Ink else Color(0x0D121417))
+            .border(1.dp, if (selected) Palette.Ink else Color(0x1A121417), shape)
             .tap(if (isToday) "Hoje" else d.toString(), onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        val ink = if (selected) Color(0xFF0B0C0E) else Palette.Ink
+        val ink = if (selected) Color(0xFFF4F2EE) else Palette.Ink
         Txt(
             if (isToday) "HOJE" else d.dayOfWeek.getDisplayName(TextStyle.SHORT, ptBR).replace(".", "").uppercase(ptBR).take(3),
             10.5.sp, weight = FontWeight.Bold, color = ink, letterSpacing = 0.8.sp,
@@ -490,7 +490,7 @@ private fun PrioCard(g: Game, openGame: (Game) -> Unit) {
                 PrioSide(g.a, g)
                 PrioSide(g.b, g)
             }
-            Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(64.dp).background(Color(0x26F4F6F8)))
+            Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(64.dp).background(Color(0x26121417)))
             Column(Modifier.width(70.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 val (t1, t2) = when (g.state) {
                     GameState.PRE -> g.time to "hoje"
@@ -648,7 +648,7 @@ private fun Tag(text: String, solid: Boolean) {
             .border(1.dp, if (solid) Palette.Red else Palette.Red.copy(alpha = 0.6f), shape)
             .padding(horizontal = 9.dp, vertical = 4.dp),
     ) {
-        Txt(text, 11.sp, weight = FontWeight.ExtraBold, color = if (solid) Color(0xFF0B0C0E) else Palette.Ink, maxLines = 2)
+        Txt(text, 11.sp, weight = FontWeight.ExtraBold, color = if (solid) Color(0xFFF4F2EE) else Palette.Ink, maxLines = 2)
     }
 }
 
@@ -661,12 +661,12 @@ private fun Channels(list: List<String>) {
             val shape = RoundedCornerShape(12.dp)
             Row(
                 Modifier.height(24.dp).clip(shape)
-                    .background(if (mine) Color(0x1AF4F6F8) else Color.Transparent)
-                    .border(1.dp, if (mine) Color.Transparent else Color(0x2EF4F6F8), shape)
+                    .background(if (mine) Color(0x1A121417) else Color.Transparent)
+                    .border(1.dp, if (mine) Color.Transparent else Color(0x2E121417), shape)
                     .padding(horizontal = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(5.dp).clip(CircleShape).background(if (mine) Palette.Red else Color(0x59F4F6F8)))
+                Box(Modifier.size(5.dp).clip(CircleShape).background(if (mine) Palette.Red else Color(0x59121417)))
                 Spacer(Modifier.width(5.dp))
                 Txt(c, 11.sp, weight = FontWeight.Bold, color = if (mine) Palette.Ink else Palette.InkMuted)
             }
@@ -677,7 +677,7 @@ private fun Channels(list: List<String>) {
 @Composable
 private fun Legend() {
     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 26.dp, bottom = 40.dp)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x14FFFFFF)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x14121417)))
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(3.dp).height(14.dp).clip(RoundedCornerShape(2.dp)).background(Palette.Red))
