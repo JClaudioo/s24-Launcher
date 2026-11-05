@@ -62,23 +62,21 @@ private val CartaoLinha = Color(0x17F4F6F8)
 /** Pílula pequena, do tamanho do widget do Google. O pontinho vermelho = jogo seguido rolando. */
 @Composable
 fun EsportesPill(aoVivoSeguido: Boolean, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val shape = RoundedCornerShape(20.dp)
-        Row(
-            Modifier.height(40.dp).clip(shape).background(Color(0xD90A0A0C)).border(1.dp, Color(0x24F4F6F8), shape)
-                .tap("Abrir esportes", onClick).padding(start = 7.dp, end = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier.size(26.dp).clip(CircleShape).background(Fundo).border(1.dp, Color(0x24F4F6F8), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { Glyph("sp_fut", 16.dp) }
-            Spacer(Modifier.width(9.dp))
-            Txt("Esportes", 14.sp, weight = FontWeight.Bold)
-            if (aoVivoSeguido) {
-                Spacer(Modifier.width(8.dp))
-                Box(Modifier.size(6.dp).clip(CircleShape).background(Palette.Red))
-            }
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        Modifier.height(40.dp).clip(shape).background(Color(0xD90A0A0C)).border(1.dp, Color(0x24F4F6F8), shape)
+            .tap("Abrir esportes", onClick).padding(start = 7.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(26.dp).clip(CircleShape).background(Fundo).border(1.dp, Color(0x24F4F6F8), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Glyph("sp_fut", 16.dp) }
+        Spacer(Modifier.width(9.dp))
+        Txt("Esportes", 14.sp, weight = FontWeight.Bold)
+        if (aoVivoSeguido) {
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.size(6.dp).clip(CircleShape).background(Palette.Red))
         }
     }
 }

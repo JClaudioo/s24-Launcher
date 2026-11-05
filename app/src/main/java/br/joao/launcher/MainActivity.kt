@@ -80,6 +80,10 @@ class MainActivity : ComponentActivity() {
     private var snapHome = false
     private var casaOpen by mutableStateOf(false)
     private var jogosOpen by mutableStateOf(false)
+    // Finanças: painel aberto e se abriu direto no "Novo gasto" (toque longo na pílula)
+    private var finOpen by mutableStateOf(false)
+    private var finLancar by mutableStateOf(false)
+    private val finRepo by lazy { br.joao.launcher.data.FinancasRepository(applicationContext) }
     private val jogosRepo: JogosRepository get() = (application as LauncherApp).jogos
     private var apps by mutableStateOf<List<AppEntry>>(emptyList())
     private var weather by mutableStateOf<WeatherState?>(null)
@@ -156,6 +160,7 @@ class MainActivity : ComponentActivity() {
             BackHandler(enabled = drawerOpen) { drawerOpen = false }
             BackHandler(enabled = casaOpen) { casaOpen = false }
             BackHandler(enabled = jogosOpen) { jogosOpen = false }
+            BackHandler(enabled = finOpen) { finOpen = false }
 
             Box(Modifier.fillMaxSize()) {
                 Image(
@@ -216,6 +221,20 @@ class MainActivity : ComponentActivity() {
                 ) {
                     JogosSheet(jogosRepo, (application as LauncherApp).seguidos, (application as LauncherApp).extras, close = { jogosOpen = false }, openGame = { SystemActions.googleSearch(this@MainActivity, Jogos.searchQuery(it)) })
                 }
+                // Finanças: resumo do mês e lançamento rápido (dados ficam no app Finanças)
+                AnimatedVisibility(
+                    visible = finOpen,
+                    enter = slideInVertically(tween(260)) { it / 3 } + fadeIn(tween(200)),
+                    exit = slideOutVertically(tween(220)) { it / 3 } + fadeOut(tween(180)),
+                ) {
+                    br.joao.launcher.ui.FinancasSheet(
+                        finRepo,
+                        comecarLancando = finLancar,
+                        close = { finOpen = false },
+                        abrirApp = { finOpen = false; if (!Launch.pkg(this@MainActivity, br.joao.launcher.data.Financas.PKG)) toast("O app Finanças não está instalado") },
+                        toast = { toast(it) },
+                    )
+                }
             }
         }
     }
@@ -242,6 +261,7 @@ class MainActivity : ComponentActivity() {
         drawerOpen = false
         casaOpen = false
         jogosOpen = false
+        finOpen = false
         casa.stop()
         tv.stop()
     }
@@ -304,6 +324,12 @@ class MainActivity : ComponentActivity() {
         notifications = { SystemActions.expandNotifications(this) },
         openJogos = { jogosOpen = true },
         claude = { SystemActions.claude(this) },
+        openFinancas = { finLancar = false; finOpen = true },
+        lancarFinancas = {
+            window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            finLancar = true
+            finOpen = true
+        },
         openWeather = { Launch.pkg(this, "com.sec.android.daemonapp", "com.google.android.googlequicksearchbox") },
         casaNight = {
             window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)

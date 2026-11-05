@@ -74,6 +74,9 @@ class HomeActions(
     val casaNight: () -> Unit,
     val openJogos: () -> Unit,
     val claude: () -> Unit,
+    /** Pílula Finanças: toque = resumo do mês; toque longo = lançar direto. */
+    val openFinancas: () -> Unit,
+    val lancarFinancas: () -> Unit,
 )
 
 private val ptBR = Locale("pt", "BR")
@@ -158,8 +161,11 @@ fun HomeScreen(
                 CasaWidget(casa, actions.openCasa, actions.casaNight, Modifier.weight(1f))
             }
             Spacer(Modifier.weight(1f))
-            // pílula "Esportes" (o pontinho vermelho = jogo seguido rolando)
-            EsportesPill(seguidoAoVivo, actions.openJogos)
+            // pílulas "Esportes" (o pontinho vermelho = jogo seguido rolando) e "Finanças"
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+                EsportesPill(seguidoAoVivo, actions.openJogos)
+                FinancasPill(actions.openFinancas, actions.lancarFinancas)
+            }
             Spacer(Modifier.height(12.dp))
             PageDots(current = 0, onOther = actions.openDrawer)
             Spacer(Modifier.height(8.dp))
