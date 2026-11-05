@@ -335,44 +335,104 @@ class AppRepository(private val context: Context) {
     /**
      * Silhueta escura do ícone do app (para apps sem desenho próprio):
      * 1) a camada monocromática (ícones temáticos do Android 13+);
-     * 2) senão, a frente do ícone adaptável pintada de escuro;
-     * 3) senão, o ícone antigo inteiro pintado de escuro.
-     * Se o resultado for um bloco cheio (logo vazado no meio) ou quase vazio, desiste (fica o desenho genérico).
+     * 2) senão, a frente do ícone adaptável pintada de escuro, se ela não for um bloco cheio;
+     * 3) senão, o "miolo" do ícone colorido: tira a cor de fundo (a mais comum) e fica o desenho de dentro
+     *    (é o que evita a bola preta dos ícones que são um círculo colorido com o logo dentro);
+     * 4) se nada der certo, null (a gaveta mostra o desenho genérico).
      */
-    private fun monoFor(key: String, icon: () -> android.graphics.drawable.Drawable?): ImageBitmap? =
-        monoCache.getOrPut(key) {
+    private fun monoFor(key: String, icon: () -> android.graphics.drawable.Drawable?): ImageBitmap? {
+        // guarda também o "não deu" (null), para não refazer a conta toda vez que a gaveta recarrega
+        if (monoCache.containsKey(key)) return monoCache[key]
+        return monoCache.getOrPut(key) {
             runCatching {
                 val d = icon() ?: return@runCatching null
                 val adaptive = d as? AdaptiveIconDrawable
                 // A camada adaptável tem 108dp com a área útil nos 72dp centrais: amplia para preencher.
                 adaptive?.monochrome?.let { silhueta(it, zoom = true, conferir = false) }
                     ?: adaptive?.foreground?.let { silhueta(it, zoom = true, conferir = true) }
-                    ?: if (adaptive == null) silhueta(d, zoom = false, conferir = true) else null
+                    ?: miolo(d, zoom = adaptive != null)
             }.getOrNull()
         }
+    }
+
+    private fun desenhar(src: android.graphics.drawable.Drawable, zoom: Boolean, tingir: Boolean): Bitmap {
+        val dr = src.constantState?.newDrawable()?.mutate() ?: src.mutate()
+        val bmp = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+        val extra = if (zoom) SIZE / 4 else -SIZE / 10
+        dr.setBounds(-extra, -extra, SIZE + extra, SIZE + extra)
+        if (tingir) {
+            dr.setTintMode(android.graphics.PorterDuff.Mode.SRC_IN)
+            dr.setTint(INK)
+        }
+        dr.draw(Canvas(bmp))
+        return bmp
+    }
 
     private fun silhueta(src: android.graphics.drawable.Drawable, zoom: Boolean, conferir: Boolean): ImageBitmap? {
-        val dr = src.constantState?.newDrawable()?.mutate() ?: src.mutate()
-        val size = 144
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-        val extra = if (zoom) size / 4 else -size / 10
-        dr.setBounds(-extra, -extra, size + extra, size + extra)
-        dr.setTintMode(android.graphics.PorterDuff.Mode.SRC_IN)
-        dr.setTint(INK)
-        dr.draw(canvas)
-        if (conferir) {
-            val px = IntArray(size * size)
-            bmp.getPixels(px, 0, size, 0, 0, size, size)
-            val cheios = px.count { (it ushr 24) > 128 }
-            if (cheios > size * size * 0.6f || cheios < size * size * 0.02f) return null
-        }
+        val bmp = desenhar(src, zoom, tingir = true)
+        if (conferir && !forma(bmp)) return null
         return bmp.asImageBitmap()
+    }
+
+    /** Ícone colorido sem a cor de fundo: o que for bem diferente da cor mais comum vira tinta escura. */
+    private fun miolo(src: android.graphics.drawable.Drawable, zoom: Boolean): ImageBitmap? {
+        val bmp = desenhar(src, zoom, tingir = false)
+        val px = IntArray(SIZE * SIZE)
+        bmp.getPixels(px, 0, SIZE, 0, 0, SIZE, SIZE)
+        // cor de fundo = a cor (arredondada) mais frequente entre os pontos opacos
+        val contagem = HashMap<Int, Int>()
+        for (c in px) {
+            if ((c ushr 24) < 200) continue
+            val q = c and 0x00F0F0F0
+            contagem[q] = (contagem[q] ?: 0) + 1
+        }
+        val fundo = contagem.maxByOrNull { it.value }?.key ?: return null
+        val fr = (fundo shr 16) and 0xFF
+        val fg = (fundo shr 8) and 0xFF
+        val fb = fundo and 0xFF
+        for (i in px.indices) {
+            val c = px[i]
+            val a = c ushr 24
+            if (a < 128) { px[i] = 0; continue }
+            val dist = kotlin.math.abs(((c shr 16) and 0xFF) - fr) +
+                kotlin.math.abs(((c shr 8) and 0xFF) - fg) +
+                kotlin.math.abs((c and 0xFF) - fb)
+            px[i] = if (dist > 96) INK else 0
+        }
+        bmp.setPixels(px, 0, SIZE, 0, 0, SIZE, SIZE)
+        if (!forma(bmp)) return null
+        return bmp.asImageBitmap()
+    }
+
+    /**
+     * Confere se a silhueta é um desenho e não um bloco: nem quase vazia, nem cheia demais,
+     * nem preenchendo quase toda a sua caixa (círculo ou quadrado cheio = a "bola preta").
+     */
+    private fun forma(bmp: Bitmap): Boolean {
+        val px = IntArray(SIZE * SIZE)
+        bmp.getPixels(px, 0, SIZE, 0, 0, SIZE, SIZE)
+        var cheios = 0
+        var x0 = SIZE; var y0 = SIZE; var x1 = -1; var y1 = -1
+        for (y in 0 until SIZE) for (x in 0 until SIZE) {
+            if ((px[y * SIZE + x] ushr 24) > 128) {
+                cheios++
+                if (x < x0) x0 = x
+                if (x > x1) x1 = x
+                if (y < y0) y0 = y
+                if (y > y1) y1 = y
+            }
+        }
+        val total = SIZE * SIZE
+        if (cheios < total * 0.02f || cheios > total * 0.55f) return false
+        val caixa = (x1 - x0 + 1) * (y1 - y0 + 1)
+        // um círculo cheio ocupa ~78% da caixa; um logo de verdade, bem menos
+        return cheios < caixa * 0.68f
     }
 
     private companion object {
         /** Mesma cor da tinta do launcher (Palette.Ink). */
         const val INK = 0xFF121417.toInt()
+        const val SIZE = 144
     }
 }
 
