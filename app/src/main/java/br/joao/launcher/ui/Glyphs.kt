@@ -94,6 +94,12 @@ object Glyphs {
             p("M5 3h10l4 4v14H5z"), p("M15 3v4h4"), p("M8 12h8", red = true), p("M8 16h5"),
         ),
         "spark" to listOf(p("M12 3v18M3 12h18"), p("M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4", red = true)),
+        // olho (mostrar valores) e olho riscado (esconder)
+        "eye" to listOf(p("M2.5 12C5 7.5 8.3 5.5 12 5.5S19 7.5 21.5 12C19 16.5 15.7 18.5 12 18.5S5 16.5 2.5 12z"), p(circle(12f, 12f, 3f), red = true)),
+        "eye_off" to listOf(
+            p("M2.5 12C5 7.5 8.3 5.5 12 5.5S19 7.5 21.5 12C19 16.5 15.7 18.5 12 18.5S5 16.5 2.5 12z"), p(circle(12f, 12f, 3f)),
+            p("M4 20L20 4", red = true),
+        ),
         "bank" to listOf(p("M3 10l9-6 9 6", red = true), p("M5 10v8M10 10v8M14 10v8M19 10v8M3 21h18")),
         "wrench" to listOf(
             p("M15 4a5 5 0 0 0-4.6 6.9L4 17.3 6.7 20l6.4-6.4A5 5 0 0 0 20 9l-3 3-3-1-1-3z"),

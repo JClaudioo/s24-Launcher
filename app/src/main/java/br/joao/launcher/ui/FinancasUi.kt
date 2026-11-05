@@ -163,7 +163,11 @@ private fun Resumo(r: FinResumo, mostrar: Boolean, alternar: () -> Unit, lancar:
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Txt(r.mes.uppercase(), 13.sp, family = Fonts.Tech, weight = FontWeight.SemiBold, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
-            ChipFin(if (mostrar) "esconder valores" else "mostrar valores", false, alternar)
+            // olho riscado = valores escondidos; tocar mostra
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(Chip).tap(if (mostrar) "Esconder valores" else "Mostrar valores", alternar),
+                contentAlignment = Alignment.Center,
+            ) { Glyph(if (mostrar) "eye" else "eye_off", 22.dp) }
         }
         Column {
             Txt("Gasto no mês", 12.sp, color = Palette.InkMuted)
