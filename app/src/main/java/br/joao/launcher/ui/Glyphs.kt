@@ -37,6 +37,7 @@ object Glyphs {
     val all: Map<String, List<GlyphPart>> = mapOf(
         "alarm" to listOf(p(circle(12f, 13f, 7.5f)), p("M12 9.5V13l2.5 2", red = true), p("M4 5.5L6.5 3M20 5.5L17.5 3")),
         "tv" to listOf(p(rrect(3f, 5f, 18f, 12f, 2f)), p("M8.5 20.5h7", red = true), p("M12 17v3.5")),
+        "remote" to listOf(p(rrect(8f, 2.5f, 8f, 19f, 3f)), p(circle(12f, 8f, 1.6f), red = true), p("M10.5 13h3M10.5 16h3")),
         "timer" to listOf(p(circle(12f, 13f, 8f)), p("M12 9v4l2.5 2", red = true), p("M9 2.5h6")),
         "phone" to listOf(
             p("M5 4h3l2 5-2 1.5a11 11 0 0 0 5.5 5.5L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"),

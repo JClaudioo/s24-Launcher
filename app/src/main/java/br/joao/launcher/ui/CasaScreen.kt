@@ -252,79 +252,76 @@ private fun ColumnScope.Hub(casa: CasaState?, phone: NowPlaying?, actions: CasaA
                 "Se o aviso sumiu, feche e abra este painel de novo.",
         )
     } else {
-            Spacer(Modifier.height(16.dp))
-            val gap = 10.dp
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                Tile(
-                    "snow", "AR", Modifier.weight(1f),
-                    big = if (!casa.acConfigured) "—" else if (casa.acOn) "${casa.acTarget}°" else "Desligado",
-                    sub = when {
-                        !casa.acConfigured -> "Não configurado"
-                        casa.acOn && casa.acOffAt.isNotBlank() -> "${casa.acModeLabel} · até ${casa.acOffAt}"
-                        casa.acOn -> casa.acModeLabel
-                        else -> casa.acRoom?.let { "Quarto $it °C" } ?: ""
-                    },
-                    action = { PowerDot(casa.acOn, "Liga ou desliga o ar", actions.acPower) },
-                    onOpen = { open(CasaPage.AR) },
-                )
-                Tile(
-                    "bulb", "LUZ", Modifier.weight(1f).alpha(0.55f),
-                    big = "Em breve", sub = "Falta a lâmpada",
-                    action = { PowerDot(false, "Liga ou desliga a luz", null) },
-                    onOpen = { open(CasaPage.LUZ) },
-                )
-            }
-            Spacer(Modifier.height(gap))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                Tile(
-                    "speaker", "MÚSICA", Modifier.weight(1f),
-                    big = if (casa.musicActive) casa.musicTitle.ifBlank { "Sem título" } else "Nada tocando",
-                    sub = if (casa.musicActive) casa.musicArtist + (if (casa.musicPlaying) " · tocando" else " · pausada") else "Conecte o celular",
-                    bigSmall = true,
-                    action = {
-                        Box(
-                            Modifier.size(40.dp).clip(CircleShape).border(1.5.dp, Palette.Ink, CircleShape)
-                                .tap("Tocar ou pausar no Echo", actions.musicToggle),
-                            contentAlignment = Alignment.Center,
-                        ) { Glyph(if (casa.musicPlaying) "pause" else "play", 18.dp) }
-                    },
-                    onOpen = actions.musicToggle,
-                )
-                TvTile(tv, tvActions, Modifier.weight(1f)) { open(CasaPage.TV) }
-            }
-            Spacer(Modifier.height(gap))
-            val timerOn = casa.timerState != "idle"
-            Tile(
-                "alarm", "DESPERTADOR E TIMER", Modifier.fillMaxWidth(), height = 112.dp,
-                big = when {
-                    casa.alarms == null -> "—"
-                    casa.nextAlarmTime.isNotBlank() -> casa.nextAlarmTime
-                    else -> "Nenhum"
-                },
-                sub = when {
-                    casa.alarms == null -> "Atualize o Echo para ver os despertadores"
-                    casa.nextAlarmTime.isNotBlank() -> "Próximo despertador · ${casa.nextAlarmWhen}"
-                    else -> "Nenhum despertador ligado"
-                },
-                action = {
-                    var now by remember { mutableLongStateOf(casa.timerLeftNow()) }
-                    LaunchedEffect(casa) {
-                        while (true) {
-                            now = casa.timerLeftNow()
-                            kotlinx.coroutines.delay(500)
-                        }
+        // Painel em cartões inteiros, um embaixo do outro (como o do despertador): ar, TV, lâmpada e timer.
+        // A música saiu: ela é controlada pelo próprio YouTube Music.
+        Spacer(Modifier.height(16.dp))
+        val gap = 10.dp
+        val alto = 118.dp
+        Tile(
+            "snow", "AR", Modifier.fillMaxWidth(), height = alto,
+            big = if (!casa.acConfigured) "—" else if (casa.acOn) "${casa.acTarget}°" else "Desligado",
+            sub = when {
+                !casa.acConfigured -> "Não configurado"
+                casa.acOn && casa.acOffAt.isNotBlank() -> "${casa.acModeLabel} · desliga às ${casa.acOffAt}"
+                casa.acOn -> casa.acModeLabel
+                else -> casa.acRoom?.let { "Quarto $it °C" } ?: ""
+            },
+            action = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // −/+ direto no cartão, sem abrir a tela do ar (só com o ar ligado)
+                    if (casa.acConfigured && casa.acOn) {
+                        SoftRound("minus", "Diminuir a temperatura", actions.acMinus)
+                        Spacer(Modifier.width(8.dp))
+                        SoftRound("plus", "Aumentar a temperatura", actions.acPlus)
+                        Spacer(Modifier.width(8.dp))
                     }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Txt("TIMER", 10.5.sp, weight = FontWeight.SemiBold, color = Palette.InkMuted, letterSpacing = 1.sp)
-                        Spacer(Modifier.height(2.dp))
-                        Txt(
-                            if (timerOn) formatLeft(now) else "—", 22.sp, family = Fonts.Display, weight = FontWeight.Black,
-                            color = if (timerOn && casa.timerState == "running") Palette.Ink else Palette.InkMuted,
-                        )
+                    PowerDot(casa.acOn, "Liga ou desliga o ar", actions.acPower)
+                }
+            },
+            onOpen = { open(CasaPage.AR) },
+        )
+        Spacer(Modifier.height(gap))
+        TvTile(tv, tvActions, Modifier.fillMaxWidth(), alto) { open(CasaPage.TV) }
+        Spacer(Modifier.height(gap))
+        Tile(
+            "bulb", "LÂMPADA", Modifier.fillMaxWidth().alpha(0.55f), height = alto,
+            big = "Em breve", sub = "Falta a lâmpada chegar",
+            action = { PowerDot(false, "Liga ou desliga a luz", null) },
+            onOpen = { open(CasaPage.LUZ) },
+        )
+        Spacer(Modifier.height(gap))
+        val timerOn = casa.timerState != "idle"
+        Tile(
+            "alarm", "DESPERTADOR E TIMER", Modifier.fillMaxWidth(), height = alto,
+            big = when {
+                casa.alarms == null -> "—"
+                casa.nextAlarmTime.isNotBlank() -> casa.nextAlarmTime
+                else -> "Nenhum"
+            },
+            sub = when {
+                casa.alarms == null -> "Atualize o Echo para ver os despertadores"
+                casa.nextAlarmTime.isNotBlank() -> "Próximo despertador · ${casa.nextAlarmWhen}"
+                else -> "Nenhum despertador ligado"
+            },
+            action = {
+                var now by remember { mutableLongStateOf(casa.timerLeftNow()) }
+                LaunchedEffect(casa) {
+                    while (true) {
+                        now = casa.timerLeftNow()
+                        kotlinx.coroutines.delay(500)
                     }
-                },
-                onOpen = { open(CasaPage.ALARMES) },
-            )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Txt("TIMER", 10.5.sp, weight = FontWeight.SemiBold, color = Palette.InkMuted, letterSpacing = 1.sp)
+                    Spacer(Modifier.height(2.dp))
+                    Txt(
+                        if (timerOn) formatLeft(now) else "—", 22.sp, family = Fonts.Display, weight = FontWeight.Black,
+                        color = if (timerOn && casa.timerState == "running") Palette.Ink else Palette.InkMuted,
+                    )
+                }
+            },
+            onOpen = { open(CasaPage.ALARMES) },
+        )
     }
 
     Spacer(Modifier.weight(1f))
@@ -339,9 +336,9 @@ private fun ColumnScope.Hub(casa: CasaState?, phone: NowPlaying?, actions: CasaA
 
 /** Bloco da TV LG: ligada (e em qual entrada) ou desligada; o botão liga/desliga. */
 @Composable
-private fun TvTile(tv: TvState, tvActions: TvActions, modifier: Modifier, onOpen: () -> Unit) {
+private fun TvTile(tv: TvState, tvActions: TvActions, modifier: Modifier, height: Dp = 132.dp, onOpen: () -> Unit) {
     Tile(
-        "tv", "TV", modifier,
+        "tv", "TV", modifier, height = height,
         big = if (tv.lgOn) "Ligada" else if (tv.lgStarting) "Ligando…" else "Desligada",
         sub = when {
             tv.lgWaitingPermission -> "Aceite o aviso na TV"
@@ -349,7 +346,22 @@ private fun TvTile(tv: TvState, tvActions: TvActions, modifier: Modifier, onOpen
             else -> "Controle remoto"
         },
         bigSmall = false,
-        action = { PowerDot(tv.lgOn, "Liga ou desliga a TV", tvActions.lgPower) },
+        action = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // abre direto o controle remoto
+                Row(
+                    Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(Palette.Ink.copy(alpha = 0.07f))
+                        .tap("Abrir o controle da TV", onOpen).padding(start = 10.dp, end = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Glyph("remote", 18.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Txt("Controle", 13.sp, weight = FontWeight.ExtraBold)
+                }
+                Spacer(Modifier.width(8.dp))
+                PowerDot(tv.lgOn, "Liga ou desliga a TV", tvActions.lgPower)
+            }
+        },
         onOpen = onOpen,
     )
 }
@@ -404,6 +416,15 @@ private fun Tile(
             action()
         }
     }
+}
+
+/** Botão redondo claro dos cartões (−/+ do ar). */
+@Composable
+private fun SoftRound(glyph: String, label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).background(Palette.Ink.copy(alpha = 0.07f)).tap(label, onClick),
+        contentAlignment = Alignment.Center,
+    ) { Glyph(glyph, 18.dp) }
 }
 
 /** Botão redondo de liga/desliga dos blocos (vermelho quando ligado). Sem ação: só desenho apagado. */
