@@ -64,6 +64,8 @@ class CasaActions(
     val musicPrev: () -> Unit,
     val musicToggle: () -> Unit,
     val musicNext: () -> Unit,
+    /** Manda o Echo abrir o Spotify e voltar para a tela inicial (4.3). */
+    val musicWake: () -> Unit,
     /** Volume da música do Echo (0 a 100). */
     val volume: (Int) -> Unit,
     /** Desligar o ar sozinho: próxima opção (não, 1 h, 2 h, 04:00, 06:00). */
@@ -114,7 +116,7 @@ fun CasaWidget(casa: CasaState?, onOpen: () -> Unit, onNight: () -> Unit, modifi
             .clip(shape)
             .background(Palette.Card)
             .alpha(if (home) 1f else 0.6f)
-            .semantics { contentDescription = "Casa: ar, luz e música. Toque longo: apaga ou acende a tela do Echo" }
+            .semantics { contentDescription = "Casa: ar e música. Toque longo: apaga ou acende a tela do Echo" }
             .pointerInput(Unit) { detectTapGestures(onTap = { onOpen() }, onLongPress = { onNight() }) }
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
@@ -132,11 +134,18 @@ fun CasaWidget(casa: CasaState?, onOpen: () -> Unit, onNight: () -> Unit, modifi
             else -> "Desligado"
         }
         val playing = casa?.musicPlaying == true
+        // Só a música do Echo; a do celular fica no player da tela inicial.
+        // 4.3: a lâmpada saiu do projeto, então sobraram o ar e a música.
+        val musicText = when {
+            playing -> "tocando"
+            casa?.spotifyOpening == true -> "abrindo…"
+            casa?.musicActive == true -> "parada"
+            casa?.spotifyInstalled == true -> "Spotify fechado"
+            else -> "parada"
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FaixaItem("snow", acText, big = casa?.acOn == true, color = if (casa?.acOn == true) Palette.Ink else Palette.InkMuted, modifier = Modifier.weight(1f))
-            FaixaItem("bulb", "em breve", color = Palette.Ink, modifier = Modifier.weight(1f).alpha(0.55f))
-            // Só a música do Echo; a do celular fica no player da tela inicial
-            FaixaItem("speaker", if (playing) "tocando" else "parada", color = if (playing) Palette.RedText else Palette.InkMuted, modifier = Modifier.weight(1f))
+            FaixaItem("speaker", musicText, color = if (playing) Palette.RedText else Palette.InkMuted, modifier = Modifier.weight(1f))
         }
     }
 }
@@ -159,7 +168,7 @@ private fun FaixaItem(glyph: String, value: String, color: Color, modifier: Modi
 // ------------------------------------------------------------------ painel Casa (3.3)
 
 /** Telas do painel Casa: o painel com os blocos e uma tela para cada aparelho. */
-private enum class CasaPage { HUB, AR, LUZ, ALARMES, TV }
+private enum class CasaPage { HUB, AR, ALARMES, TV }
 
 /**
  * Painel Casa: sobe de baixo ao tocar no widget. Mostra um bloco por aparelho (estado + ação rápida);
@@ -210,7 +219,6 @@ fun CasaSheet(casa: CasaState?, phone: NowPlaying?, actions: CasaActions, tv: Tv
             } else {
                 when (page) {
                     CasaPage.AR -> AcPage(casa, actions, back)
-                    CasaPage.LUZ -> LightPage(back)
                     CasaPage.ALARMES -> AlarmsPage(casa, actions, back)
                     CasaPage.HUB, CasaPage.TV -> {}
                 }
@@ -252,8 +260,8 @@ private fun ColumnScope.Hub(casa: CasaState?, phone: NowPlaying?, actions: CasaA
                 "Se o aviso sumiu, feche e abra este painel de novo.",
         )
     } else {
-        // Painel em cartões inteiros, um embaixo do outro (como o do despertador): ar, TV, lâmpada e timer.
-        // A música saiu: ela é controlada pelo próprio YouTube Music.
+        // Painel em cartões inteiros, um embaixo do outro: ar, TV, música e timer.
+        // 4.3: a lâmpada saiu do projeto e a música voltou, agora para acordar o Spotify do Echo.
         Spacer(Modifier.height(16.dp))
         val gap = 10.dp
         val alto = 118.dp
@@ -283,12 +291,7 @@ private fun ColumnScope.Hub(casa: CasaState?, phone: NowPlaying?, actions: CasaA
         Spacer(Modifier.height(gap))
         TvTile(tv, tvActions, Modifier.fillMaxWidth(), alto) { open(CasaPage.TV) }
         Spacer(Modifier.height(gap))
-        Tile(
-            "bulb", "LÂMPADA", Modifier.fillMaxWidth().alpha(0.55f), height = alto,
-            big = "Em breve", sub = "Falta a lâmpada chegar",
-            action = { PowerDot(false, "Liga ou desliga a luz", null) },
-            onOpen = { open(CasaPage.LUZ) },
-        )
+        MusicTile(casa, actions, Modifier.fillMaxWidth(), alto)
         Spacer(Modifier.height(gap))
         val timerOn = casa.timerState != "idle"
         Tile(
@@ -364,6 +367,111 @@ private fun TvTile(tv: TvState, tvActions: TvActions, modifier: Modifier, height
         },
         onOpen = onOpen,
     )
+}
+
+/**
+ * Bloco da música do Echo (4.3). O Echo tem 1 GB de memória, então o Android fecha o Spotify
+ * depois de um tempo parado — e sem ele de pé o Echo não aparece na lista de caixas de som do
+ * celular. O bloco tem três estados:
+ *
+ *  - **Spotify fechado**: botão "Acordar", que manda o Echo abrir o Spotify e voltar sozinho
+ *    para a tela inicial. Depois é só escolher o Echo no Spotify do celular.
+ *  - **abrindo…**: enquanto o Echo abre (uns 2 s, no máximo 12).
+ *  - **pronto**: mostra o que está tocando, com pausar/continuar.
+ *
+ * Se o Spotify não estiver instalado no Echo, o bloco só mostra a música, sem o botão.
+ */
+@Composable
+private fun MusicTile(casa: CasaState, actions: CasaActions, modifier: Modifier, height: Dp) {
+    val abrindo = casa.spotifyOpening
+    val ativo = casa.musicActive
+    val fechado = !abrindo && !ativo && casa.spotifyInstalled && !casa.spotifyAlive
+
+    Column(
+        modifier
+            .height(height)
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (fechado) Palette.Red.copy(alpha = 0.05f) else Palette.Ink.copy(alpha = 0.05f))
+            .border(
+                1.dp,
+                if (fechado) Palette.Red.copy(alpha = 0.28f) else Palette.Ink.copy(alpha = 0.1f),
+                RoundedCornerShape(20.dp),
+            )
+            .then(if (fechado) Modifier.tap("Acordar o Spotify no Echo", actions.musicWake) else Modifier)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Glyph("music", 18.dp)
+            Spacer(Modifier.width(7.dp))
+            Txt("MÚSICA NO ECHO", TechLabel, family = Fonts.Tech, weight = FontWeight.SemiBold, color = Palette.InkMuted, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f), maxLines = 1)
+            when {
+                abrindo -> Txt("abrindo…", 11.sp, weight = FontWeight.ExtraBold, color = Palette.RedText)
+                fechado -> Txt("Spotify fechado", 11.sp, weight = FontWeight.ExtraBold, color = Palette.InkMuted)
+                ativo || casa.spotifyAlive -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(Palette.Green))
+                    Spacer(Modifier.width(5.dp))
+                    Txt("pronto", 11.sp, weight = FontWeight.ExtraBold, color = Palette.Green)
+                }
+                else -> Txt("sem música", 11.sp, weight = FontWeight.ExtraBold, color = Palette.InkMuted)
+            }
+        }
+        Row(verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                val titulo = when {
+                    abrindo -> "Abrindo no Echo"
+                    fechado -> "Acordar o Echo"
+                    ativo -> casa.musicTitle.ifBlank { "Tocando no Echo" }
+                    else -> "Nada tocando"
+                }
+                Txt(titulo, 15.sp, weight = FontWeight.ExtraBold, maxLines = 1, lineHeight = 18.sp)
+                Spacer(Modifier.height(if (abrindo) 7.dp else 4.dp))
+                if (abrindo) {
+                    // Barra que anda enquanto o Echo abre o Spotify (ele desiste em 12 s)
+                    var parte by remember { mutableFloatStateOf(0.08f) }
+                    LaunchedEffect(Unit) {
+                        while (parte < 0.95f) {
+                            kotlinx.coroutines.delay(300)
+                            parte += 0.022f
+                        }
+                    }
+                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Palette.Track)) {
+                        Box(Modifier.fillMaxWidth(parte).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Palette.Red))
+                    }
+                    Spacer(Modifier.height(5.dp))
+                } else {
+                    val sub = when {
+                        fechado -> "Depois escolha o Echo no Spotify"
+                        ativo -> listOf(casa.musicArtist, if (casa.musicPlaying) "tocando no Echo" else "pausada").filter { it.isNotBlank() }.joinToString(" · ")
+                        casa.spotifyAlive -> "O Spotify está de pé no Echo"
+                        else -> "Abra a música pelo celular ou pelo PC"
+                    }
+                    Txt(sub, 11.5.sp, color = Palette.InkSoft, maxLines = 1)
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            when {
+                abrindo -> Box(
+                    Modifier.size(40.dp).clip(CircleShape).background(Palette.Ink.copy(alpha = 0.07f)),
+                    contentAlignment = Alignment.Center,
+                ) { Glyph("music", 18.dp, tint = Palette.InkMuted) }
+                fechado -> Row(
+                    Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(Palette.Red)
+                        .tap("Acordar o Spotify no Echo", actions.musicWake).padding(start = 14.dp, end = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Glyph("play", 18.dp, tint = Palette.Night)
+                    Spacer(Modifier.width(7.dp))
+                    Txt("Acordar", 14.sp, weight = FontWeight.ExtraBold, color = Palette.Night)
+                }
+                else -> Box(
+                    Modifier.size(40.dp).clip(CircleShape).background(Palette.Ink)
+                        .tap(if (casa.musicPlaying) "Pausar a música" else "Continuar a música", actions.musicToggle),
+                    contentAlignment = Alignment.Center,
+                ) { Glyph(if (casa.musicPlaying) "pause" else "play", 18.dp, tint = Palette.Night) }
+            }
+        }
+    }
 }
 
 @Composable
@@ -566,19 +674,6 @@ private fun TempRuler(target: Int, on: Boolean, onChange: (Int) -> Unit) {
         Spacer(Modifier.weight(1f))
         Txt("30°", 11.sp, color = Palette.InkMuted)
     }
-}
-
-// ------------------------------------------------------------------ tela da luz
-
-@Composable
-private fun ColumnScope.LightPage(onBack: () -> Unit) {
-    PageHeader("Luz", "Luz do quarto", onBack)
-    Notice(
-        "A luz entra quando a lâmpada chegar",
-        "O painel da luz (brilho, tom de branco, vermelho e cores) já está desenhado. " +
-            "Assim que a lâmpada estiver no Smart Life, ela aparece aqui.",
-    )
-    Spacer(Modifier.weight(1f))
 }
 
 private fun formatClock(ms: Long): String {

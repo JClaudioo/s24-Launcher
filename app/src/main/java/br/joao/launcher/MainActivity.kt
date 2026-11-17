@@ -368,6 +368,7 @@ class MainActivity : ComponentActivity() {
         musicPrev = { casa.send("/music?cmd=prev") },
         musicToggle = { casa.send("/music?cmd=toggle") },
         musicNext = { casa.send("/music?cmd=next") },
+        musicWake = { casa.send("/music?cmd=wake") },
         acOff = { casa.send("/ac?off=next") },
         timerStart = { min -> casa.send("/timer?start=$min") },
         timerAdd1 = { casa.send("/timer?add=1") },

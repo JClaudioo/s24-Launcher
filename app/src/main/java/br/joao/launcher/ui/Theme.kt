@@ -20,6 +20,8 @@ object Palette {
     val Red = Color(0xFFC8261B)
     /** Vermelho para texto pequeno (contraste melhor no claro). */
     val RedText = Color(0xFFB0201A)
+    /** Verde de "pronto" (Spotify de pé no Echo, conta fechada nas Finanças). */
+    val Green = Color(0xFF1E7A4C)
     val Night = Color(0xFFF4F2EE)
     /** Fundo das folhas (Casa, Finanças) e diálogos. */
     val Panel = Color(0xFFF7F5F1)

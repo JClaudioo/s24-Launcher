@@ -69,6 +69,14 @@ data class CasaState(
     val nextAlarmWhen: String = "",
     /** Celular tocando no Echo pelo Bluetooth agora (Echo 3.10); null = Echo antigo. */
     val btConnected: Boolean? = null,
+    /**
+     * Spotify rodando no próprio Echo (Echo 4.3). O Echo tem 1 GB de memória e o Android fecha o
+     * Spotify depois de um tempo parado; quando ele está fechado, o Echo não aparece na lista de
+     * caixas de som do celular, e o cartão Música oferece o botão "Acordar".
+     */
+    val spotifyInstalled: Boolean = false,
+    val spotifyAlive: Boolean = false,
+    val spotifyOpening: Boolean = false,
 ) {
     /** Tempo restante do timer agora (conta o tempo desde a leitura, se estiver rodando). */
     fun timerLeftNow(): Long {
@@ -82,6 +90,7 @@ data class CasaState(
             val m = j.optJSONObject("music") ?: JSONObject()
             val t = j.optJSONObject("timer") ?: JSONObject()
             val next = j.optJSONObject("nextAlarm")
+            val sp = j.optJSONObject("spotify") ?: JSONObject()
             val alarms = j.optJSONArray("alarms")?.let { arr ->
                 (0 until arr.length()).map { i ->
                     val o = arr.getJSONObject(i)
@@ -123,6 +132,9 @@ data class CasaState(
                 nextAlarmTime = next?.optString("time").orEmpty(),
                 nextAlarmWhen = next?.optString("when").orEmpty(),
                 btConnected = j.optJSONObject("bt")?.optBoolean("connected"),
+                spotifyInstalled = sp.optBoolean("installed"),
+                spotifyAlive = sp.optBoolean("alive"),
+                spotifyOpening = sp.optBoolean("opening"),
             )
         }
     }
