@@ -49,11 +49,8 @@ jobs:
           mkdir -p out
           cp app/build/outputs/apk/release/app-release.apk "out/Launcher-S24-v1.0.${{ github.run_number }}.apk"
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Launcher-S24-v1.0.${{ github.run_number }}
-          path: out/*.apk
-
+      # O APK vai só para "Releases": o upload-artifact saiu porque a cota de
+      # artifacts do Actions (que é da conta inteira) vive estourando.
       - name: Publicar versão
         uses: softprops/action-gh-release@v2
         with:
