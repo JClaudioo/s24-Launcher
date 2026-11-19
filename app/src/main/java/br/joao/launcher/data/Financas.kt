@@ -61,8 +61,14 @@ data class FinLancamento(
     val forma: String,
     val cartaoId: Long?,
     val parcelas: Int,
-    /** Meses depois da fatura sugerida (0 = a aberta). */
+    /** Meses depois da fatura sugerida (0 = a aberta). Negativo joga para trás. */
     val adiantar: Int,
+    /**
+     * Mês de destino (ano * 12 + mês - 1), quando o lançamento não é para o mês sugerido.
+     * Receita lançada num mês já fechado entra por aqui: o [adiantar] vai junto, para o
+     * Finanças antigo continuar entendendo, mas é este número que não deixa dúvida.
+     */
+    val mes: Int? = null,
 )
 
 object Financas {
@@ -108,6 +114,7 @@ object Financas {
                 putLong("cartaoId", l.cartaoId ?: -1L)
                 putInt("parcelas", l.parcelas)
                 putInt("adiantar", l.adiantar)
+                if (l.mes != null) putInt("mes", l.mes)
             }
             val b = ctx.contentResolver.call(URI, "lancar", null, extras) ?: return@withContext Result.failure(Exception("O Finanças não respondeu"))
             if (b.getBoolean("ok")) Result.success(b.getString("mes") ?: "")

@@ -251,8 +251,8 @@ private fun Lancar(r: FinResumo, repo: FinancasRepository, voltar: () -> Unit, t
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                ChipFin("Despesa", !receita) { receita = false; categoria = null }
-                ChipFin("Receita", receita) { receita = true; categoria = null; parcelas = 1 }
+                ChipFin("Despesa", !receita) { receita = false; categoria = null; adiantar = 0 }
+                ChipFin("Receita", receita) { receita = true; categoria = null; parcelas = 1; adiantar = 0 }
             }
             Box(Modifier.size(40.dp).tap("Fechar", voltar), contentAlignment = Alignment.Center) { Glyph("close", 20.dp, tint = Palette.InkSoft) }
         }
@@ -311,6 +311,22 @@ private fun Lancar(r: FinResumo, repo: FinancasRepository, voltar: () -> Unit, t
                 Passo("›") { if (adiantar < 14) adiantar++ }
             }
         }
+        if (receita) {
+            // Receita pode voltar no tempo: é assim que uma entrada abate uma fatura que já fechou
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Txt("Mês", 13.sp, color = Palette.InkSoft, modifier = Modifier.weight(1f))
+                Passo("‹") { if (adiantar > -24) adiantar-- }
+                Txt(Financas.mesCurto(base + adiantar), 15.sp, weight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp))
+                Passo("›") { if (adiantar < 12) adiantar++ }
+            }
+            if (adiantar != 0) {
+                Txt(
+                    "Entra em ${Financas.mesCurto(base + adiantar)}" +
+                        if (adiantar < 0) ", mesmo com a fatura desse mês já fechada." else ".",
+                    11.5.sp, color = Palette.InkSoft,
+                )
+            }
+        }
         Rotulo("De quem")
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             r.pessoas.forEach { p -> ChipFin(p.nome, pessoa == p.id) { pessoa = p.id } }
@@ -333,12 +349,16 @@ private fun Lancar(r: FinResumo, repo: FinancasRepository, voltar: () -> Unit, t
                     FinLancamento(
                         receita = receita, valor = centavos, descricao = descricao.trim(), pessoaId = pessoa!!, categoriaId = categoria!!,
                         forma = if (cartao != null) "CARTAO" else if (forma == "DEBITO") "DEBITO" else "PIX",
-                        cartaoId = cartao?.id, parcelas = n, adiantar = if (temFatura) adiantar else 0,
+                        cartaoId = cartao?.id, parcelas = n,
+                        adiantar = if (temFatura || receita) adiantar else 0,
+                        mes = if ((temFatura || receita) && adiantar != 0) base + adiantar else null,
                     ),
                 )
                 salvando = false
                 res.onSuccess { mes ->
-                    toast(if (receita) "Receita lançada" else "Lançado · ${mes.lowercase()}")
+                    // o Finanças devolve o mês em que gravou: é a confirmação de que a receita
+                    // caiu onde você pediu, e não no mês corrente
+                    toast(if (mes.isBlank()) "Lançado" else "Lançado · ${mes.lowercase()}")
                     repo.carregar(forcar = true)
                     fechar()
                 }.onFailure { toast(it.message ?: "Não deu para lançar") }
