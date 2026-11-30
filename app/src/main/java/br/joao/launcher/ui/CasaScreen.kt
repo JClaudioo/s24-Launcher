@@ -261,72 +261,62 @@ private fun ColumnScope.Hub(casa: CasaState?, phone: NowPlaying?, actions: CasaA
                 "Se o aviso sumiu, feche e abra este painel de novo.",
         )
     } else {
-        // Painel em cartões inteiros, um embaixo do outro: ar, TV, música e timer.
-        // 4.3: a lâmpada saiu do projeto e a música voltou, agora para acordar o Spotify do Echo.
+        // Painel em grade 2x2 de cartões quadrados: AR / TV em cima, Música / Despertador embaixo.
+        // Toque no card abre a tela de detalhe; no card fica só o power — os demais controles
+        // (−/+ do ar, controle da TV) ficam na tela de cada aparelho.
         Spacer(Modifier.height(16.dp))
         val gap = 10.dp
-        val alto = 118.dp
-        Tile(
-            "snow", "AR", Modifier.fillMaxWidth(), height = alto,
-            big = if (!casa.acConfigured) "—" else if (casa.acOn) "${casa.acTarget}°" else "Desligado",
-            sub = when {
-                !casa.acConfigured -> "Não configurado"
-                casa.acOn && casa.acOffAt.isNotBlank() -> "${casa.acModeLabel} · desliga às ${casa.acOffAt}"
-                casa.acOn -> casa.acModeLabel
-                else -> casa.acRoom?.let { "Quarto $it °C" } ?: ""
-            },
-            overlay = if (casa.acConfigured && casa.acOn) ({ AcCardWind() }) else null,
-            action = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // −/+ direto no cartão, sem abrir a tela do ar (só com o ar ligado)
-                    if (casa.acConfigured && casa.acOn) {
-                        SoftRound("minus", "Diminuir a temperatura", actions.acMinus)
-                        Spacer(Modifier.width(8.dp))
-                        SoftRound("plus", "Aumentar a temperatura", actions.acPlus)
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    PowerDot(casa.acOn, "Liga ou desliga o ar", actions.acPower)
-                }
-            },
-            onOpen = { open(CasaPage.AR) },
-        )
+        val alto = 152.dp
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            Tile(
+                "snow", "AR", Modifier.weight(1f), height = alto,
+                big = if (!casa.acConfigured) "—" else if (casa.acOn) "${casa.acTarget}°" else "Desligado",
+                sub = when {
+                    !casa.acConfigured -> "Não configurado"
+                    casa.acOn && casa.acOffAt.isNotBlank() -> "Desliga às ${casa.acOffAt}"
+                    casa.acOn -> casa.acModeLabel
+                    else -> casa.acRoom?.let { "Quarto $it °C" } ?: ""
+                },
+                bigSmall = !casa.acConfigured || !casa.acOn,
+                overlay = if (casa.acConfigured && casa.acOn) ({ AcCardWind() }) else null,
+                action = { PowerDot(casa.acOn, "Liga ou desliga o ar", actions.acPower) },
+                onOpen = { open(CasaPage.AR) },
+            )
+            TvTile(tv, tvActions, Modifier.weight(1f), alto) { open(CasaPage.TV) }
+        }
         Spacer(Modifier.height(gap))
-        TvTile(tv, tvActions, Modifier.fillMaxWidth(), alto) { open(CasaPage.TV) }
-        Spacer(Modifier.height(gap))
-        MusicTile(casa, actions, Modifier.fillMaxWidth(), alto)
-        Spacer(Modifier.height(gap))
+        // Quando há timer rodando, o card de baixo mostra o timer; senão, o próximo despertador.
         val timerOn = casa.timerState != "idle"
-        Tile(
-            "alarm", "DESPERTADOR E TIMER", Modifier.fillMaxWidth(), height = alto,
-            big = when {
-                casa.alarms == null -> "—"
-                casa.nextAlarmTime.isNotBlank() -> casa.nextAlarmTime
-                else -> "Nenhum"
-            },
-            sub = when {
-                casa.alarms == null -> "Atualize o Echo para ver os despertadores"
-                casa.nextAlarmTime.isNotBlank() -> "Próximo despertador · ${casa.nextAlarmWhen}"
-                else -> "Nenhum despertador ligado"
-            },
-            action = {
-                var now by remember { mutableLongStateOf(casa.timerLeftNow()) }
-                LaunchedEffect(casa) {
-                    while (true) {
-                        now = casa.timerLeftNow()
-                        kotlinx.coroutines.delay(500)
-                    }
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Txt("TIMER", 10.5.sp, weight = FontWeight.SemiBold, color = Palette.InkMuted, letterSpacing = 1.sp)
-                    Spacer(Modifier.height(2.dp))
-                    Txt(
-                        if (timerOn) formatLeft(now) else "—", 22.sp, family = Fonts.Display, weight = FontWeight.Black,
-                        color = if (timerOn && casa.timerState == "running") Palette.Ink else Palette.InkMuted,
-                    )
-                }
-            },
-            onOpen = { open(CasaPage.ALARMES) },
-        )
+        var now by remember { mutableLongStateOf(casa.timerLeftNow()) }
+        LaunchedEffect(casa) {
+            while (true) {
+                now = casa.timerLeftNow()
+                kotlinx.coroutines.delay(500)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            MusicTile(casa, actions, Modifier.weight(1f), alto)
+            Tile(
+                if (timerOn) "timer" else "alarm",
+                if (timerOn) "TIMER" else "DESPERTADOR",
+                Modifier.weight(1f), height = alto,
+                big = when {
+                    timerOn -> formatLeft(now)
+                    casa.alarms == null -> "—"
+                    casa.nextAlarmTime.isNotBlank() -> casa.nextAlarmTime
+                    else -> "Nenhum"
+                },
+                sub = when {
+                    timerOn -> if (casa.timerState == "paused") "Pausado" else "Contando no Echo"
+                    casa.alarms == null -> "Atualize o Echo"
+                    casa.nextAlarmTime.isNotBlank() -> casa.nextAlarmWhen
+                    else -> "Nenhum ligado"
+                },
+                bigSmall = !timerOn && casa.alarms != null && casa.nextAlarmTime.isBlank(),
+                action = {},
+                onOpen = { open(CasaPage.ALARMES) },
+            )
+        }
     }
 
     Spacer(Modifier.weight(1f))
@@ -350,7 +340,7 @@ private fun TvTile(tv: TvState, tvActions: TvActions, modifier: Modifier, height
             tv.lgOn -> tv.lgInputName.ifBlank { "TV LG" }
             else -> "Controle remoto"
         },
-        bigSmall = false,
+        bigSmall = true,
         overlay = if (tv.lgOn) ({ TvCardSheen() }) else null,
         action = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -407,10 +397,10 @@ private fun MusicTile(casa: CasaState, actions: CasaActions, modifier: Modifier,
         Row(verticalAlignment = Alignment.CenterVertically) {
             Glyph("music", 18.dp)
             Spacer(Modifier.width(7.dp))
-            Txt("MÚSICA NO ECHO", TechLabel, family = Fonts.Tech, weight = FontWeight.SemiBold, color = Palette.InkMuted, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f), maxLines = 1)
+            Txt("MÚSICA", TechLabel, family = Fonts.Tech, weight = FontWeight.SemiBold, color = Palette.InkMuted, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f), maxLines = 1)
             when {
                 abrindo -> Txt("abrindo…", 11.sp, weight = FontWeight.ExtraBold, color = Palette.RedText)
-                fechado -> Txt("Spotify fechado", 11.sp, weight = FontWeight.ExtraBold, color = Palette.InkMuted)
+                fechado -> Txt("fechado", 11.sp, weight = FontWeight.ExtraBold, color = Palette.InkMuted)
                 ativo || casa.spotifyAlive -> Row(verticalAlignment = Alignment.CenterVertically) {
                     if (ativo) {
                         Equalizer(Palette.Green)
@@ -462,15 +452,11 @@ private fun MusicTile(casa: CasaState, actions: CasaActions, modifier: Modifier,
                     Modifier.size(40.dp).clip(CircleShape).background(Palette.Ink.copy(alpha = 0.07f)),
                     contentAlignment = Alignment.Center,
                 ) { Glyph("music", 18.dp, tint = Palette.InkMuted) }
-                fechado -> Row(
-                    Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(Palette.Red)
-                        .tap("Acordar o Spotify no Echo", actions.musicWake).padding(start = 14.dp, end = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Glyph("play", 18.dp, tint = Palette.Night)
-                    Spacer(Modifier.width(7.dp))
-                    Txt("Acordar", 14.sp, weight = FontWeight.ExtraBold, color = Palette.Night)
-                }
+                fechado -> Box(
+                    Modifier.size(40.dp).clip(CircleShape).background(Palette.Red)
+                        .tap("Acordar o Spotify no Echo", actions.musicWake),
+                    contentAlignment = Alignment.Center,
+                ) { Glyph("play", 18.dp, tint = Palette.Night) }
                 else -> Box(
                     Modifier.size(40.dp).clip(CircleShape).background(Palette.Ink)
                         .tap(if (casa.musicPlaying) "Pausar a música" else "Continuar a música", actions.musicToggle),
