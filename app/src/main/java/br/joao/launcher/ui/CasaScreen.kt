@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -274,6 +275,7 @@ private fun ColumnScope.Hub(casa: CasaState?, phone: NowPlaying?, actions: CasaA
                 casa.acOn -> casa.acModeLabel
                 else -> casa.acRoom?.let { "Quarto $it °C" } ?: ""
             },
+            overlay = if (casa.acConfigured && casa.acOn) ({ AcCardWind() }) else null,
             action = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // −/+ direto no cartão, sem abrir a tela do ar (só com o ar ligado)
@@ -349,6 +351,7 @@ private fun TvTile(tv: TvState, tvActions: TvActions, modifier: Modifier, height
             else -> "Controle remoto"
         },
         bigSmall = false,
+        overlay = if (tv.lgOn) ({ TvCardSheen() }) else null,
         action = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // abre direto o controle remoto
@@ -498,34 +501,39 @@ private fun Tile(
     sub: String,
     height: Dp = 132.dp,
     bigSmall: Boolean = false,
+    overlay: (@Composable () -> Unit)? = null,
     action: @Composable () -> Unit,
     onOpen: () -> Unit,
 ) {
-    Column(
+    Box(
         modifier
             .height(height)
             .clip(RoundedCornerShape(20.dp))
             .background(Palette.Ink.copy(alpha = 0.05f))
             .border(1.dp, Palette.Ink.copy(alpha = 0.1f), RoundedCornerShape(20.dp))
-            .tap("Abrir $label", onOpen)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+            .tap("Abrir $label", onOpen),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Glyph(glyph, 18.dp)
-            Spacer(Modifier.width(7.dp))
-            Txt(label, TechLabel, family = Fonts.Tech, weight = FontWeight.SemiBold, color = Palette.InkMuted, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f), maxLines = 1)
-            Glyph("chev", 13.dp, tint = Palette.Ink.copy(alpha = 0.45f))
-        }
-        Row(verticalAlignment = Alignment.Bottom) {
-            Column(Modifier.weight(1f)) {
-                if (bigSmall) Txt(big, 15.sp, weight = FontWeight.ExtraBold, maxLines = 2, lineHeight = 18.sp)
-                else Txt(big, 30.sp, family = Fonts.Display, weight = FontWeight.Black, lineHeight = 30.sp, maxLines = 1)
-                Spacer(Modifier.height(4.dp))
-                Txt(sub, 11.5.sp, color = Palette.InkSoft, maxLines = 1)
+        if (overlay != null) overlay()
+        Column(
+            Modifier.fillMaxSize().padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Glyph(glyph, 18.dp)
+                Spacer(Modifier.width(7.dp))
+                Txt(label, TechLabel, family = Fonts.Tech, weight = FontWeight.SemiBold, color = Palette.InkMuted, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                Glyph("chev", 13.dp, tint = Palette.Ink.copy(alpha = 0.45f))
             }
-            Spacer(Modifier.width(8.dp))
-            action()
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f)) {
+                    if (bigSmall) Txt(big, 15.sp, weight = FontWeight.ExtraBold, maxLines = 2, lineHeight = 18.sp)
+                    else Txt(big, 30.sp, family = Fonts.Display, weight = FontWeight.Black, lineHeight = 30.sp, maxLines = 1)
+                    Spacer(Modifier.height(4.dp))
+                    Txt(sub, 11.5.sp, color = Palette.InkSoft, maxLines = 1)
+                }
+                Spacer(Modifier.width(8.dp))
+                action()
+            }
         }
     }
 }
@@ -696,7 +704,7 @@ private fun ColumnScope.AlarmsPage(casa: CasaState, actions: CasaActions, onBack
     PageHeader("Despertador e timer", "Os mesmos do Echo: o que mudar aqui muda lá", onBack)
     Spacer(Modifier.height(20.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Glyph("alarm", 18.dp)
+        Box(Modifier.rotate(bellWobble(casa.nextAlarmTime.isNotBlank()))) { Glyph("alarm", 18.dp) }
         Spacer(Modifier.width(8.dp))
         Txt("DESPERTADORES", TechLabel, family = Fonts.Tech, weight = FontWeight.SemiBold, color = Palette.InkMuted, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
         if (casa.alarms != null) {
@@ -778,19 +786,20 @@ private fun TimerSection(casa: CasaState, actions: CasaActions) {
         }
     }
     val paused = casa.timerState == "paused"
+    val frac = if (casa.timerTotalMs > 0) (now.toFloat() / casa.timerTotalMs).coerceIn(0f, 1f) else 0f
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
+            TimerRing(frac, paused, Palette.Red, Palette.Track, Modifier.fillMaxSize())
             Txt(
-                formatLeft(now) + if (paused) " · pausado" else "", 34.sp, family = Fonts.Display, weight = FontWeight.Black,
-                lineHeight = 34.sp, color = if (paused) Palette.Ink.copy(alpha = 0.55f) else Palette.Ink, maxLines = 1,
+                formatLeft(now), 19.sp, family = Fonts.Display, weight = FontWeight.Black,
+                lineHeight = 19.sp, color = if (paused) Palette.Ink.copy(alpha = 0.55f) else Palette.Ink, maxLines = 1,
             )
-            Spacer(Modifier.height(6.dp))
-            val frac = if (casa.timerTotalMs > 0) (now.toFloat() / casa.timerTotalMs).coerceIn(0f, 1f) else 0f
-            Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0x33121417))) {
-                Box(Modifier.fillMaxWidth(frac).height(3.dp).background(Palette.Red))
-            }
         }
-        Spacer(Modifier.width(12.dp))
+        if (paused) {
+            Spacer(Modifier.width(10.dp))
+            Txt("pausado", 12.sp, weight = FontWeight.SemiBold, color = Palette.InkMuted)
+        }
+        Spacer(Modifier.weight(1f))
         Box(
             Modifier.size(48.dp).clip(CircleShape).border(1.5.dp, Palette.Ink.copy(alpha = 0.5f), CircleShape).tap("Mais 1 minuto", actions.timerAdd1),
             contentAlignment = Alignment.Center,

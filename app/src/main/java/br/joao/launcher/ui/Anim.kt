@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -129,4 +130,123 @@ fun Equalizer(color: Color, modifier: Modifier = Modifier, bars: Int = 4) {
             )
         }
     }
+}
+
+// ----------------------------------------------------------------- cards do painel da Casa
+
+/** Vento discreto no fundo do card de AR quando ligado (fica no lado direito, não briga com o número). */
+@Composable
+fun AcCardWind(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "arcard")
+    val phase by transition.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(durationMillis = 2600, easing = LinearEasing)), label = "fase",
+    )
+    Canvas(modifier.fillMaxSize()) {
+        val n = 5
+        val h = size.height
+        val startX = size.width * 0.5f
+        val span = size.width * 0.44f
+        val stroke = Stroke(width = 2f * density, cap = StrokeCap.Round)
+        for (i in 0 until n) {
+            val lp = (phase + i / n.toFloat()) % 1f
+            val y = lp * h
+            val alpha = (1f - abs(lp - 0.5f) * 2f).coerceIn(0f, 1f) * 0.16f
+            val x = startX + span * (i / (n - 1f))
+            val seg = 9f * density
+            val sway = 5f * density
+            val p = Path().apply {
+                moveTo(x, y)
+                quadraticBezierTo(x + sway, y + seg, x, y + seg * 2)
+                quadraticBezierTo(x - sway, y + seg * 3, x, y + seg * 4)
+            }
+            drawPath(p, Cold.copy(alpha = alpha), style = stroke)
+        }
+    }
+}
+
+/** Brilho azulado bem leve varrendo o card da TV quando ligada. */
+@Composable
+fun TvCardSheen(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "tvcard")
+    val p by transition.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(durationMillis = 3400, easing = LinearEasing)), label = "varre",
+    )
+    Canvas(modifier.fillMaxSize()) {
+        val bandW = size.width * 0.18f
+        val cx = p * (size.width + bandW * 2) - bandW
+        drawRect(
+            Color(0xFF4A82DC).copy(alpha = 0.07f),
+            topLeft = Offset(cx, 0f),
+            size = Size(bandW, size.height),
+        )
+    }
+}
+
+// ----------------------------------------------------------------- telas de detalhe (segunda leva)
+
+/** "TV ligada": moldura escura com a tela acesa, luz suave respirando e um brilho varrendo. */
+@Composable
+fun TvScreenOn(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "tvon")
+    val sheen by transition.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(durationMillis = 3000, easing = LinearEasing)), label = "sheen",
+    )
+    val glow by transition.animateFloat(
+        0.6f, 1f,
+        infiniteRepeatable(tween(durationMillis = 2200, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+        label = "glow",
+    )
+    Canvas(modifier.fillMaxWidth().height(62.dp)) {
+        val pad = 4f * density
+        val frameR = 12f * density
+        val screenR = CornerRadius(8f * density, 8f * density)
+        // moldura escura
+        drawRoundRect(Color(0xFF121417), cornerRadius = CornerRadius(frameR, frameR))
+        val sw = size.width - pad * 2
+        val sh = size.height - pad * 2
+        val tl = Offset(pad, pad)
+        // tela acesa (claro em cima, levemente mais quente embaixo)
+        drawRoundRect(Color(0xFFFFFFFF), topLeft = tl, size = Size(sw, sh), cornerRadius = screenR)
+        drawRoundRect(
+            Color(0xFFEAE8E0).copy(alpha = 0.55f),
+            topLeft = Offset(pad, pad + sh * 0.52f), size = Size(sw, sh * 0.48f), cornerRadius = screenR,
+        )
+        // luzes de cena, suaves, respirando
+        drawCircle(Color(0xFF4A82DC).copy(alpha = 0.18f * glow), sh * 0.55f, Offset(pad + sw * 0.30f, pad + sh * 0.5f))
+        drawCircle(Color(0xFFE0A040).copy(alpha = 0.16f * glow), sh * 0.48f, Offset(pad + sw * 0.72f, pad + sh * 0.55f))
+        // brilho varrendo
+        val bandW = sw * 0.12f
+        val cx = pad + sheen * (sw + bandW * 2) - bandW
+        drawRect(Color(0xFFFFFFFF).copy(alpha = 0.45f), topLeft = Offset(cx, pad), size = Size(bandW, sh))
+    }
+}
+
+/** Anel do timer: o arco vai esvaziando conforme o tempo passa (frac = quanto falta, de 1 a 0). */
+@Composable
+fun TimerRing(frac: Float, paused: Boolean, color: Color, track: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val sw = 6f * density
+        val arcSize = Size(size.width - sw, size.height - sw)
+        val tl = Offset(sw / 2f, sw / 2f)
+        drawArc(track, -90f, 360f, false, tl, arcSize, style = Stroke(sw, cap = StrokeCap.Round))
+        drawArc(
+            if (paused) color.copy(alpha = 0.4f) else color,
+            -90f, 360f * frac.coerceIn(0f, 1f), false, tl, arcSize, style = Stroke(sw, cap = StrokeCap.Round),
+        )
+    }
+}
+
+/**
+ * Ângulo do sininho do despertador. Enquanto houver despertador marcado, balança de leve;
+ * é só pôr o resultado num Modifier.rotate(...) ao redor do ícone.
+ */
+@Composable
+fun bellWobble(ringing: Boolean): Float {
+    val transition = rememberInfiniteTransition(label = "bell")
+    val w by transition.animateFloat(
+        -1f, 1f,
+        infiniteRepeatable(tween(durationMillis = 160, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+        label = "wobble",
+    )
+    return if (ringing) w * 9f else 0f
 }

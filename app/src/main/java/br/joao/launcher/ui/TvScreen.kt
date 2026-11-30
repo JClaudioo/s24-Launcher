@@ -192,6 +192,12 @@ fun ColumnScope.TvPage(tv: TvState, a: TvActions, onBack: () -> Unit) {
         }
     }
 
+    // TV ligada: telinha acesa, só quando está de fato ligada
+    if (active) {
+        Spacer(Modifier.height(12.dp))
+        TvScreenOn(Modifier.fillMaxWidth())
+    }
+
     // Setas ou touch
     Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

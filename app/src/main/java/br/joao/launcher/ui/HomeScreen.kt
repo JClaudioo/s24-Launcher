@@ -359,7 +359,8 @@ private fun fmt(ms: Long): String {
 private fun Batteries(items: List<BatteryItem>) {
     if (items.isEmpty()) return
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Palette.Card).padding(vertical = 12.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Palette.Glass)
+            .border(1.dp, Palette.GlassLine, RoundedCornerShape(22.dp)).padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.Top,
     ) {
