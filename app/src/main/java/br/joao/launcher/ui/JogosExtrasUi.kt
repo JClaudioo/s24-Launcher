@@ -61,11 +61,12 @@ private val CartaoLinha = Color(0x17121417)
 
 /** Pílula pequena, do tamanho do widget do Google. O pontinho vermelho = jogo seguido rolando. */
 @Composable
-fun EsportesPill(aoVivoSeguido: Boolean, onClick: () -> Unit) {
+fun EsportesPill(modifier: Modifier = Modifier, aoVivoSeguido: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     Row(
-        Modifier.height(44.dp).clip(shape).background(Palette.Glass).border(1.dp, Palette.GlassLine, shape)
-            .tap("Abrir esportes", onClick).padding(start = 10.dp, end = 16.dp),
+        modifier.height(44.dp).clip(shape).background(Palette.Glass).border(1.dp, Palette.GlassLine, shape)
+            .tap("Abrir esportes", onClick).padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Glyph("sp_fut", 20.dp)

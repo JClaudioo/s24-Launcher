@@ -73,13 +73,14 @@ private const val OCULTO = "R$ •••"
 
 /** Pílula "Finanças": toque = resumo do mês; toque longo = lançar direto. */
 @Composable
-fun FinancasPill(onClick: () -> Unit, onLongPress: () -> Unit) {
+fun FinancasPill(modifier: Modifier = Modifier, onClick: () -> Unit, onLongPress: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     Row(
-        Modifier.height(44.dp).clip(shape).background(Palette.Glass).border(1.dp, Palette.GlassLine, shape)
+        modifier.height(44.dp).clip(shape).background(Palette.Glass).border(1.dp, Palette.GlassLine, shape)
             .semantics { contentDescription = "Abrir finanças. Toque longo para lançar um gasto" }
             .pointerInput(Unit) { detectTapGestures(onTap = { onClick() }, onLongPress = { onLongPress() }) }
-            .padding(start = 10.dp, end = 16.dp),
+            .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Glyph("bank", 20.dp)

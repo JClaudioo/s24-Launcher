@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,8 +35,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -166,17 +169,19 @@ fun HomeScreen(
             Spacer(Modifier.height(22.dp))
             Box(Modifier.padding(horizontal = 10.dp)) { MusicPlayer(music, hasMediaAccess, actions) }
             Spacer(Modifier.height(20.dp))
-            // Baterias em cartões (dividem a largura entre os aparelhos conectados) e, embaixo, a faixa Casa
+            // Baterias em gauge (estilo Samsung): só os aparelhos conectados aparecem
             Batteries(batteries)
-            Spacer(Modifier.height(8.dp))
-            CasaWidget(casa, actions.openCasa, actions.casaNight, Modifier.fillMaxWidth())
-            Spacer(Modifier.weight(1f))
-            // pílulas "Esportes" (o pontinho vermelho = jogo seguido rolando) e "Finanças"
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
-                EsportesPill(seguidoAoVivo, actions.openJogos)
-                FinancasPill(actions.openFinancas, actions.lancarFinancas)
-            }
             Spacer(Modifier.height(12.dp))
+            // três pílulas iguais, logo abaixo das baterias: Casa, Esportes e Finanças
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                CasaPill(Modifier.weight(1f), actions.openCasa, actions.casaNight)
+                EsportesPill(Modifier.weight(1f), seguidoAoVivo, actions.openJogos)
+                FinancasPill(Modifier.weight(1f), actions.openFinancas, actions.lancarFinancas)
+            }
+            Spacer(Modifier.weight(1f))
             PageDots(current = 0, onOther = actions.openDrawer)
             Spacer(Modifier.height(8.dp))
             // Modelo 4B: Claude e pesquisa em cima, dock de vidro por último
@@ -347,43 +352,69 @@ private fun fmt(ms: Long): String {
     return "%d:%02d".format(s / 60, s % 60)
 }
 
-/** Um cartão branco por aparelho conectado; os cartões dividem a largura (só o celular = largura toda). */
+/** Baterias em gauge (estilo Samsung): arco em ferradura, ícone no centro e número embaixo.
+ *  Vermelho abaixo de 20%, verde carregando. Só os aparelhos conectados entram na lista,
+ *  e o Row centraliza sozinho seja com 1, 2 ou 3 gauges. */
 @Composable
 private fun Batteries(items: List<BatteryItem>) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.forEach { b ->
-            val low = b.level in 0..20
-            Column(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Palette.Card)
-                    .padding(12.dp),
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Glyph(b.kind.glyph, 20.dp)
-                    Spacer(Modifier.weight(1f))
-                    Txt(
-                        if (b.level >= 0) "${b.level}%" else "—", 19.sp, family = Fonts.Display, weight = FontWeight.Black,
-                        color = if (low) Palette.RedText else Palette.Ink, maxLines = 1,
-                    )
+    if (items.isEmpty()) return
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Palette.Card).padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.Top,
+    ) {
+        items.forEach { BatteryGauge(it) }
+    }
+}
+
+@Composable
+private fun BatteryGauge(b: BatteryItem) {
+    val low = b.level in 0..20
+    val col = when {
+        b.charging -> Palette.Green
+        low -> Palette.Red
+        else -> Palette.Ink
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(58.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val sw = 8.dp.toPx()
+                val arcSize = Size(size.width - sw, size.height - sw)
+                val topLeft = Offset(sw / 2f, sw / 2f)
+                // arco em ferradura: começa embaixo à esquerda e sobe por cima (gap embaixo)
+                drawArc(Palette.Track, 140f, 260f, false, topLeft, arcSize, style = Stroke(sw, cap = StrokeCap.Round))
+                if (b.level >= 0) {
+                    drawArc(col, 140f, 260f * b.level / 100f, false, topLeft, arcSize, style = Stroke(sw, cap = StrokeCap.Round))
                 }
-                Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Palette.Track)) {
-                    if (b.level >= 0) {
-                        Box(
-                            Modifier.fillMaxWidth(b.level / 100f).height(4.dp).clip(RoundedCornerShape(2.dp))
-                                .background(if (low) Palette.Red else Palette.Ink),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Txt(
-                    if (b.charging) "${b.kind.label} · carregando" else b.kind.label, 11.sp,
-                    weight = FontWeight.Bold, color = Palette.InkSoft, maxLines = 1,
-                )
+            }
+            Glyph(b.kind.glyph, 22.dp, tint = col, accent = col)
+            if (b.charging) {
+                Box(Modifier.align(Alignment.TopEnd)) { Glyph("bolt", 13.dp, tint = Palette.Green, accent = Palette.Green) }
             }
         }
+        Spacer(Modifier.height(1.dp))
+        Txt(
+            if (b.level >= 0) "${b.level}" else "—", 17.sp, family = Fonts.Display, weight = FontWeight.Black,
+            color = col, maxLines = 1,
+        )
+    }
+}
+
+/** Pílula "Casa", do mesmo tamanho de Esportes e Finanças. Toque abre o painel; toque longo = modo noturno. */
+@Composable
+private fun CasaPill(modifier: Modifier, onOpen: () -> Unit, onNight: () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        modifier.height(44.dp).clip(shape).background(Palette.Glass).border(1.dp, Palette.GlassLine, shape)
+            .semantics { contentDescription = "Abrir Casa. Toque longo para o modo noturno" }
+            .pointerInput(Unit) { detectTapGestures(onTap = { onOpen() }, onLongPress = { onNight() }) }
+            .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Glyph("home", 20.dp)
+        Spacer(Modifier.width(9.dp))
+        Txt("Casa", 14.sp, weight = FontWeight.ExtraBold)
     }
 }
 
