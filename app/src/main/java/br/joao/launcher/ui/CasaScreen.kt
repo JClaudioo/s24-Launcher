@@ -731,6 +731,10 @@ private fun ColumnScope.AlarmsPage(casa: CasaState, actions: CasaActions, onBack
     Spacer(Modifier.height(6.dp))
     TimerSection(casa, actions)
     Spacer(Modifier.weight(1f))
+    if (casa.nextAlarmTime.isNotBlank()) {
+        RingingAlarmClock(Modifier.fillMaxWidth())
+        Spacer(Modifier.weight(1f))
+    }
 }
 
 @Composable

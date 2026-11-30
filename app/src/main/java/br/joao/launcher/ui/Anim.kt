@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 
@@ -184,40 +185,60 @@ fun TvCardSheen(modifier: Modifier = Modifier) {
 
 // ----------------------------------------------------------------- telas de detalhe (segunda leva)
 
-/** "TV ligada": moldura escura com a tela acesa, luz suave respirando e um brilho varrendo. */
+/** Despertador antigo de dois sininhos, tocando: balança e solta ondas de som dos lados. */
 @Composable
-fun TvScreenOn(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "tvon")
-    val sheen by transition.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(durationMillis = 3000, easing = LinearEasing)), label = "sheen",
+fun RingingAlarmClock(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "alarm")
+    val wobble by transition.animateFloat(
+        -1f, 1f,
+        infiniteRepeatable(tween(durationMillis = 150, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+        label = "wobble",
     )
-    val glow by transition.animateFloat(
-        0.6f, 1f,
-        infiniteRepeatable(tween(durationMillis = 2200, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
-        label = "glow",
+    val wave by transition.animateFloat(
+        0f, 1f,
+        infiniteRepeatable(tween(durationMillis = 480, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+        label = "wave",
     )
-    Canvas(modifier.fillMaxWidth().height(62.dp)) {
-        val pad = 4f * density
-        val frameR = 12f * density
-        val screenR = CornerRadius(8f * density, 8f * density)
-        // moldura escura
-        drawRoundRect(Color(0xFF121417), cornerRadius = CornerRadius(frameR, frameR))
-        val sw = size.width - pad * 2
-        val sh = size.height - pad * 2
-        val tl = Offset(pad, pad)
-        // tela acesa (claro em cima, levemente mais quente embaixo)
-        drawRoundRect(Color(0xFFFFFFFF), topLeft = tl, size = Size(sw, sh), cornerRadius = screenR)
-        drawRoundRect(
-            Color(0xFFEAE8E0).copy(alpha = 0.55f),
-            topLeft = Offset(pad, pad + sh * 0.52f), size = Size(sw, sh * 0.48f), cornerRadius = screenR,
-        )
-        // luzes de cena, suaves, respirando
-        drawCircle(Color(0xFF4A82DC).copy(alpha = 0.18f * glow), sh * 0.55f, Offset(pad + sw * 0.30f, pad + sh * 0.5f))
-        drawCircle(Color(0xFFE0A040).copy(alpha = 0.16f * glow), sh * 0.48f, Offset(pad + sw * 0.72f, pad + sh * 0.55f))
-        // brilho varrendo
-        val bandW = sw * 0.12f
-        val cx = pad + sheen * (sw + bandW * 2) - bandW
-        drawRect(Color(0xFFFFFFFF).copy(alpha = 0.45f), topLeft = Offset(cx, pad), size = Size(bandW, sh))
+    val ink = Color(0xFF121417)
+    val red = Color(0xFFE0352C)
+    Canvas(modifier.fillMaxWidth().height(140.dp)) {
+        // Coordenadas no "viewBox" 120x120 do desenho, centradas na largura
+        val u = size.height / 120f
+        val ox = size.width / 2f - 60f * u
+        fun x(v: Float) = ox + v * u
+        fun y(v: Float) = v * u
+        val sw = 2f * u
+        val stroke = Stroke(width = sw, cap = StrokeCap.Round)
+
+        // Ondas de som (fora do balanço, só pulsando)
+        val waveAlpha = 0.12f + 0.78f * wave
+        val lw = Path().apply {
+            moveTo(x(16f), y(52f)); quadraticBezierTo(x(10f), y(66f), x(16f), y(80f))
+        }
+        val rw = Path().apply {
+            moveTo(x(104f), y(52f)); quadraticBezierTo(x(110f), y(66f), x(104f), y(80f))
+        }
+        drawPath(lw, ink.copy(alpha = waveAlpha), style = stroke)
+        drawPath(rw, ink.copy(alpha = waveAlpha), style = stroke)
+
+        // Corpo do despertador, balançando ao redor da base
+        rotate(wobble * 5f, pivot = Offset(x(60f), y(90f))) {
+            // mostrador
+            drawCircle(ink, 34f * u, Offset(x(60f), y(66f)), style = stroke)
+            drawCircle(ink.copy(alpha = 0.3f), 26f * u, Offset(x(60f), y(66f)), style = stroke)
+            // dois sininhos em cima (domos)
+            drawArc(ink, 180f, 180f, false, Offset(x(30f), y(23f)), Size(22f * u, 22f * u), style = stroke)
+            drawArc(ink, 180f, 180f, false, Offset(x(68f), y(23f)), Size(22f * u, 22f * u), style = stroke)
+            // botão no topo
+            drawLine(ink, Offset(x(60f), y(20f)), Offset(x(60f), y(14f)), sw, StrokeCap.Round)
+            drawCircle(red, 3f * u, Offset(x(60f), y(12f)))
+            // pezinhos
+            drawLine(ink, Offset(x(40f), y(96f)), Offset(x(32f), y(106f)), sw, StrokeCap.Round)
+            drawLine(ink, Offset(x(80f), y(96f)), Offset(x(88f), y(106f)), sw, StrokeCap.Round)
+            // ponteiros
+            drawLine(red, Offset(x(60f), y(66f)), Offset(x(60f), y(48f)), sw, StrokeCap.Round)
+            drawLine(red, Offset(x(60f), y(66f)), Offset(x(73f), y(74f)), sw, StrokeCap.Round)
+        }
     }
 }
 
