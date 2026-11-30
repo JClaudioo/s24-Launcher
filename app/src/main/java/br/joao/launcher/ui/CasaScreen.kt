@@ -409,6 +409,10 @@ private fun MusicTile(casa: CasaState, actions: CasaActions, modifier: Modifier,
                 abrindo -> Txt("abrindo…", 11.sp, weight = FontWeight.ExtraBold, color = Palette.RedText)
                 fechado -> Txt("Spotify fechado", 11.sp, weight = FontWeight.ExtraBold, color = Palette.InkMuted)
                 ativo || casa.spotifyAlive -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (ativo) {
+                        Equalizer(Palette.Green)
+                        Spacer(Modifier.width(6.dp))
+                    }
                     Box(Modifier.size(7.dp).clip(CircleShape).background(Palette.Green))
                     Spacer(Modifier.width(5.dp))
                     Txt("pronto", 11.sp, weight = FontWeight.ExtraBold, color = Palette.Green)
@@ -608,6 +612,10 @@ private fun ColumnScope.AcPage(casa: CasaState, actions: CasaActions, onBack: ()
         OptionTile("Desligar sozinho", if (off) "Às ${casa.acOffAt}" else "Não", off, Modifier.weight(1f), actions.acOff)
     }
     Spacer(Modifier.weight(1f))
+    if (casa.acOn) {
+        AcBlow(Modifier.fillMaxWidth())
+        Spacer(Modifier.weight(1f))
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(7.dp).clip(CircleShape).background(Palette.Red))
         Spacer(Modifier.width(8.dp))
