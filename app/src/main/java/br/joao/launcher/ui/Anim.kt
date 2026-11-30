@@ -142,15 +142,15 @@ fun AcCardWind(modifier: Modifier = Modifier) {
         0f, 1f, infiniteRepeatable(tween(durationMillis = 2600, easing = LinearEasing)), label = "fase",
     )
     Canvas(modifier.fillMaxSize()) {
-        val n = 5
+        val n = 6
         val h = size.height
-        val startX = size.width * 0.5f
-        val span = size.width * 0.44f
-        val stroke = Stroke(width = 2f * density, cap = StrokeCap.Round)
+        val startX = size.width * 0.44f
+        val span = size.width * 0.5f
+        val stroke = Stroke(width = 2.4f * density, cap = StrokeCap.Round)
         for (i in 0 until n) {
             val lp = (phase + i / n.toFloat()) % 1f
             val y = lp * h
-            val alpha = (1f - abs(lp - 0.5f) * 2f).coerceIn(0f, 1f) * 0.16f
+            val alpha = (1f - abs(lp - 0.5f) * 2f).coerceIn(0f, 1f) * 0.42f
             val x = startX + span * (i / (n - 1f))
             val seg = 9f * density
             val sway = 5f * density
@@ -175,7 +175,7 @@ fun TvCardSheen(modifier: Modifier = Modifier) {
         val bandW = size.width * 0.18f
         val cx = p * (size.width + bandW * 2) - bandW
         drawRect(
-            Color(0xFF4A82DC).copy(alpha = 0.07f),
+            Color(0xFF4A82DC).copy(alpha = 0.13f),
             topLeft = Offset(cx, 0f),
             size = Size(bandW, size.height),
         )
@@ -248,5 +248,5 @@ fun bellWobble(ringing: Boolean): Float {
         infiniteRepeatable(tween(durationMillis = 160, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
         label = "wobble",
     )
-    return if (ringing) w * 9f else 0f
+    return if (ringing) w * 13f else 0f
 }
