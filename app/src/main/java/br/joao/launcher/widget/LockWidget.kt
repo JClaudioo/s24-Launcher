@@ -64,6 +64,17 @@ class LockWidget : AppWidgetProvider() {
             ids.forEach { runCatching { render(context, manager, it) } }
         }
 
+        /** Itens de bateria atuais (celular com leitura direta se o monitor ainda não rodou). */
+        fun currentItems(context: Context): List<BatteryItem> {
+            val app = context.applicationContext as LauncherApp
+            return app.batteries.items.value.map {
+                if (it.kind == DeviceKind.PHONE && it.level < 0) phoneBattery(context) else it
+            }
+        }
+
+        /** Só a linha de baterias (sem o clima), para o widget de baterias da tela inicial. */
+        fun batteryBitmap(context: Context, items: List<BatteryItem>): Bitmap = draw(context, items, null)
+
         private fun render(context: Context, manager: AppWidgetManager, id: Int) {
             val app = context.applicationContext as LauncherApp
             val items = app.batteries.items.value.map { item ->

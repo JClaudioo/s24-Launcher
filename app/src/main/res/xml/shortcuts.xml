@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="casa"
+        android:enabled="true"
+        android:icon="@drawable/ic_sc_casa"
+        android:shortcutShortLabel="@string/sc_casa"
+        android:shortcutLongLabel="@string/sc_casa_long">
+        <intent
+            android:action="br.joao.launcher.OPEN_CASA"
+            android:targetPackage="br.joao.launcher"
+            android:targetClass="br.joao.launcher.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="esportes"
+        android:enabled="true"
+        android:icon="@drawable/ic_sc_esportes"
+        android:shortcutShortLabel="@string/sc_esportes"
+        android:shortcutLongLabel="@string/sc_esportes_long">
+        <intent
+            android:action="br.joao.launcher.OPEN_ESPORTES"
+            android:targetPackage="br.joao.launcher"
+            android:targetClass="br.joao.launcher.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="financas"
+        android:enabled="true"
+        android:icon="@drawable/ic_sc_financas"
+        android:shortcutShortLabel="@string/sc_financas"
+        android:shortcutLongLabel="@string/sc_financas_long">
+        <intent
+            android:action="br.joao.launcher.OPEN_FINANCAS"
+            android:targetPackage="br.joao.launcher"
+            android:targetClass="br.joao.launcher.MainActivity" />
+    </shortcut>
+</shortcuts>

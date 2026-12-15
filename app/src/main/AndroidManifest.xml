@@ -50,6 +50,10 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Atalhos (Casa, Esportes, Finanças) para fixar no painel Edge -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
 
@@ -63,6 +67,19 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/lock_widget_info" />
+        </receiver>
+
+        <!-- Widget de baterias para a tela inicial (sem o clima) -->
+        <receiver
+            android:name=".widget.BatteryWidget"
+            android:exported="true"
+            android:label="@string/widget_battery_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/battery_widget_info" />
         </receiver>
 
         <!-- "Desligar a TV em…": hora marcada para desligar a TV LG -->

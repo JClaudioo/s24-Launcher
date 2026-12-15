@@ -6,4 +6,14 @@
     <string name="widget_description">Baterias do celular, relógio e fones (quando conectados) e o clima</string>
     <string name="ilha_label">Ilha da câmera (Launcher S24)</string>
     <string name="ilha_desc">Mostra o placar dos jogos seguidos à esquerda da câmera e a música à direita, por cima de qualquer app. Só desenha a ilha: não lê nada da tela.</string>
+    <!-- Atalhos (painel Edge) -->
+    <string name="sc_casa">Casa</string>
+    <string name="sc_casa_long">Casa (ar, TV, Echo)</string>
+    <string name="sc_esportes">Esportes</string>
+    <string name="sc_esportes_long">Jogos e placares</string>
+    <string name="sc_financas">Finanças</string>
+    <string name="sc_financas_long">Resumo e lançar gasto</string>
+    <!-- Widget de baterias (tela inicial) -->
+    <string name="widget_battery_label">Baterias</string>
+    <string name="widget_battery_description">Baterias do celular, relógio e fones (quando conectados)</string>
 </resources>

@@ -142,6 +142,7 @@ class MainActivity : ComponentActivity() {
             br.joao.launcher.data.Lembretes.agendar(this, day.games, (application as LauncherApp).seguidos)
         }
         if (intent?.getBooleanExtra(SpAlerts.EXTRA_OPEN_JOGOS, false) == true) jogosOpen = true
+        applyShortcutIntent(intent)
 
         setContent {
             var now by remember { mutableStateOf(LocalDateTime.now()) }
@@ -152,6 +153,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val battery by batteries.items.collectAsState()
+            // Mantém os widgets de bateria (tela inicial e bloqueio) em dia quando o nível muda
+            LaunchedEffect(battery) {
+                runCatching { br.joao.launcher.widget.BatteryWidget.updateAll(this@MainActivity) }
+                runCatching { LockWidget.updateAll(this@MainActivity) }
+            }
             val playing by media.state.collectAsState()
             val casaState by casa.state.collectAsState()
             val tvState by tv.state.collectAsState()
@@ -273,6 +279,8 @@ class MainActivity : ComponentActivity() {
         media.start()
         refreshWeather()
         casa.start()
+        // Aberto por atalho do Edge (Casa): garante dados da TV e do ar
+        if (casaOpen) { tv.ensure(); lifecycleScope.launch { runCatching { casa.refresh(ac = true) } } }
         // próximo jogo, posição na tabela e resumo de ontem (no máximo a cada 3 h)
         lifecycleScope.launch { runCatching { (application as LauncherApp).extras.carregar() } }
     }
@@ -298,9 +306,11 @@ class MainActivity : ComponentActivity() {
     /** Botão "home" com o launcher já aberto: fecha a gaveta. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         drawerOpen = false
         casaOpen = false
         jogosOpen = intent.getBooleanExtra(SpAlerts.EXTRA_OPEN_JOGOS, false)
+        applyShortcutIntent(intent)
     }
 
     private fun refreshWeather() {
@@ -696,6 +706,21 @@ class MainActivity : ComponentActivity() {
     private fun grantMediaAccess() {
         toast("Ative \"Launcher S24 – música\" na lista")
         SystemActions.notificationAccessSettings(this)
+    }
+
+    /** Atalhos do painel Edge: abrem direto a tela certa (Casa, Esportes ou Finanças). */
+    private fun applyShortcutIntent(intent: Intent?) {
+        when (intent?.action) {
+            OPEN_CASA -> casaOpen = true
+            OPEN_ESPORTES -> jogosOpen = true
+            OPEN_FINANCAS -> { finLancar = false; finOpen = true }
+        }
+    }
+
+    companion object {
+        const val OPEN_CASA = "br.joao.launcher.OPEN_CASA"
+        const val OPEN_ESPORTES = "br.joao.launcher.OPEN_ESPORTES"
+        const val OPEN_FINANCAS = "br.joao.launcher.OPEN_FINANCAS"
     }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
