@@ -9,7 +9,7 @@
         <intent
             android:action="br.joao.launcher.OPEN_CASA"
             android:targetPackage="br.joao.launcher"
-            android:targetClass="br.joao.launcher.MainActivity" />
+            android:targetClass="br.joao.launcher.overlay.CasaOverlayActivity" />
     </shortcut>
     <shortcut
         android:shortcutId="esportes"

@@ -708,9 +708,18 @@ class MainActivity : ComponentActivity() {
         SystemActions.notificationAccessSettings(this)
     }
 
-    /** Atalhos do painel Edge: abrem direto a tela certa (Casa, Esportes ou Finanças). */
+    /** Atalhos do painel Edge: abrem direto a tela certa. Vale pela ação (atalho) ou pelo alias. */
+    private fun resolvedAction(intent: Intent?): String? {
+        intent?.action?.let { if (it.startsWith("br.joao.launcher.OPEN_")) return it }
+        return when (intent?.component?.className) {
+            "br.joao.launcher.EsportesAlias" -> OPEN_ESPORTES
+            "br.joao.launcher.FinancasAlias" -> OPEN_FINANCAS
+            else -> null
+        }
+    }
+
     private fun applyShortcutIntent(intent: Intent?) {
-        when (intent?.action) {
+        when (resolvedAction(intent)) {
             OPEN_CASA -> casaOpen = true
             OPEN_ESPORTES -> jogosOpen = true
             OPEN_FINANCAS -> { finLancar = false; finOpen = true }
