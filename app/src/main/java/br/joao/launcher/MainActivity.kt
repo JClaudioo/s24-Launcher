@@ -89,6 +89,8 @@ class MainActivity : ComponentActivity() {
     /** Voltou de tela apagada/outro app: vai direto para a tela inicial, sem animação. */
     private var snapHome = false
     private var casaOpen by mutableStateOf(false)
+    /** Aberto por atalho do Edge: mostra só a tela pedida e fecha ao sair (não mostra a home do launcher). */
+    private var shortcutMode by mutableStateOf(false)
     private var jogosOpen by mutableStateOf(false)
     // Finanças: painel aberto e se abriu direto no "Novo gasto" (toque longo na pílula)
     private var finOpen by mutableStateOf(false)
@@ -190,6 +192,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                 )
                 // Duas páginas: tela inicial (0) e todos os apps (1), trocadas deslizando para o lado
+                if (!shortcutMode) {
                 val pager = androidx.compose.foundation.pager.rememberPagerState(pageCount = { 2 })
                 // drawerOpen = "estou na página de apps": abrir/fechar por botão ou gesto move a página
                 LaunchedEffect(drawerOpen) {
@@ -223,6 +226,11 @@ class MainActivity : ComponentActivity() {
                     } else {
                         DrawerScreen(apps, drawerActions(), visible = pager.currentPage == 1)
                     }
+                }
+                }
+                // Fecha a Activity quando aberta por atalho e a tela foi fechada (volta pra home da Samsung)
+                LaunchedEffect(shortcutMode, casaOpen, jogosOpen, finOpen) {
+                    if (shortcutMode && !casaOpen && !jogosOpen && !finOpen) this@MainActivity.finish()
                 }
                 // Cartão Casa (Echo Show): sobe de baixo ao tocar no widget
                 AnimatedVisibility(
@@ -720,9 +728,10 @@ class MainActivity : ComponentActivity() {
 
     private fun applyShortcutIntent(intent: Intent?) {
         when (resolvedAction(intent)) {
-            OPEN_CASA -> casaOpen = true
-            OPEN_ESPORTES -> jogosOpen = true
-            OPEN_FINANCAS -> { finLancar = false; finOpen = true }
+            OPEN_CASA -> { casaOpen = true; shortcutMode = true }
+            OPEN_ESPORTES -> { jogosOpen = true; shortcutMode = true }
+            OPEN_FINANCAS -> { finLancar = false; finOpen = true; shortcutMode = true }
+            else -> shortcutMode = false
         }
     }
 

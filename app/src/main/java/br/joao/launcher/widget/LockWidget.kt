@@ -72,8 +72,9 @@ class LockWidget : AppWidgetProvider() {
             }
         }
 
-        /** Só a linha de baterias (sem o clima), para o widget de baterias da tela inicial. */
-        fun batteryBitmap(context: Context, items: List<BatteryItem>): Bitmap = draw(context, items, null)
+        /** Só a linha de baterias (sem o clima), para o widget de baterias da tela inicial.
+         *  Com um fundo (pílula) atrás, para ler em qualquer papel de parede. */
+        fun batteryBitmap(context: Context, items: List<BatteryItem>): Bitmap = draw(context, items, null, panel = true)
 
         private fun render(context: Context, manager: AppWidgetManager, id: Int) {
             val app = context.applicationContext as LauncherApp
@@ -102,7 +103,7 @@ class LockWidget : AppWidgetProvider() {
          * Desenha no tamanho natural do conteúdo; o ImageView (fitCenter) amplia ou reduz
          * para ocupar a área inteira do widget sem cortar nada, com qualquer número de aparelhos.
          */
-        private fun draw(context: Context, items: List<BatteryItem>, weather: WeatherState?): Bitmap {
+        private fun draw(context: Context, items: List<BatteryItem>, weather: WeatherState?, panel: Boolean = false): Bitmap {
             val d = context.resources.displayMetrics.density
             val unit = 24 * d
             val display = typeface(context, R.font.archivo, 800)
@@ -128,13 +129,19 @@ class LockWidget : AppWidgetProvider() {
                 pin + gap * 0.5f + cityPaint.measureText(weather.city)
             val pillW = if (weather == null) 0f else inner + padX * 2
 
-            val margin = unit * 0.4f
+            val margin = unit * (if (panel) 0.9f else 0.4f)
             val rowH = unit * 2.3f
             val rows = if (weather != null) 2 else 1
             val w = (maxOf(row1W, pillW) + margin * 2).toInt().coerceAtLeast(1)
             val h = (rowH * rows).toInt()
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
+
+            // Fundo (pílula) atrás, só no widget da tela inicial — para ler em qualquer papel de parede.
+            if (panel) {
+                val r = RectF(0f, 0f, w.toFloat(), h.toFloat())
+                c.drawRoundRect(r, h * 0.34f, h * 0.34f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCC121419.toInt() })
+            }
 
             // Linha 1: baterias, centralizadas.
             var x = (w - row1W) / 2f
