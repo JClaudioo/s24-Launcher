@@ -72,9 +72,93 @@ class LockWidget : AppWidgetProvider() {
             }
         }
 
-        /** Só a linha de baterias (sem o clima), para o widget de baterias da tela inicial.
-         *  Com um fundo (pílula) atrás, para ler em qualquer papel de parede. */
-        fun batteryBitmap(context: Context, items: List<BatteryItem>): Bitmap = draw(context, items, null, panel = true)
+        // Cores por nível de carga (desenho verde ≥50, amarelo 20–49, vermelho <20).
+        private const val BAT_GREEN = 0xFF35C178.toInt()
+        private const val BAT_AMBER = 0xFFFFC94D.toInt()
+        private const val BAT_RED = 0xFFE0352C.toInt()
+
+        private fun levelColor(level: Int): Int = when {
+            level < 0 -> INK_MUTED      // aparelho sem leitura de bateria
+            level < 20 -> BAT_RED
+            level < 50 -> BAT_AMBER
+            else -> BAT_GREEN
+        }
+
+        /**
+         * Widget de baterias da tela inicial (4×1): um anel por aparelho, com o ícone do
+         * aparelho no centro e a cor conforme a carga. Fundo (pílula) bem translúcido.
+         * Desenhado no tamanho natural; o ImageView (fitCenter) ajusta para a área do widget.
+         */
+        fun batteryBitmap(context: Context, items: List<BatteryItem>): Bitmap {
+            val d = context.resources.displayMetrics.density
+            val unit = 24 * d
+            val ring = unit * 2.7f            // diâmetro do anel
+            val stroke = unit * 0.34f         // espessura do anel
+            val gap = unit * 1.0f             // espaço entre anéis
+            val iconSize = ring * 0.46f       // ícone do aparelho no centro
+            val margin = unit * 0.8f
+            val n = items.size.coerceAtLeast(1)
+
+            val w = (ring * n + gap * (n - 1) + margin * 2).toInt().coerceAtLeast(1)
+            val h = (ring + margin * 2).toInt().coerceAtLeast(1)
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+
+            // Pílula de fundo bem transparente (lê em qualquer papel de parede, sem pesar).
+            c.drawRoundRect(
+                RectF(0f, 0f, w.toFloat(), h.toFloat()), h * 0.42f, h * 0.42f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66121419 },
+            )
+
+            val cy = h / 2f
+            var x = margin
+            items.forEach { b ->
+                val cx = x + ring / 2f
+                val col = levelColor(b.level)
+                val inset = stroke / 2f + 1f * d
+                val rect = RectF(cx - ring / 2f + inset, cy - ring / 2f + inset, cx + ring / 2f - inset, cy + ring / 2f - inset)
+
+                // Trilho (anel apagado) + progresso colorido.
+                c.drawArc(rect, 0f, 360f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE; strokeWidth = stroke; color = 0x33FFFFFF
+                })
+                if (b.level in 0..100) {
+                    c.drawArc(rect, -90f, 360f * (b.level / 100f), false, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        style = Paint.Style.STROKE; strokeWidth = stroke; color = col; strokeCap = Paint.Cap.ROUND
+                    })
+                }
+
+                // Ícone do aparelho no centro, na cor do nível.
+                drawGlyphTinted(c, b.kind.glyph, cx - iconSize / 2f, cy - iconSize / 2f, iconSize, col)
+                x += ring + gap
+            }
+            return bmp
+        }
+
+        /** Desenha um glyph com uma única cor (ignora o vermelho/tinta padrão das partes). */
+        private fun drawGlyphTinted(c: Canvas, name: String, x: Float, y: Float, size: Float, color: Int) {
+            val parts = Glyphs.all[name] ?: return
+            val s = size / 24f
+            c.save()
+            c.translate(x, y)
+            c.scale(s, s)
+            for (part in parts) {
+                val path = runCatching { PathParser.createPathFromPathData(part.d) }.getOrNull() ?: continue
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    this.color = color
+                    if (part.fill) {
+                        style = Paint.Style.FILL
+                    } else {
+                        style = Paint.Style.STROKE
+                        strokeWidth = part.width
+                        strokeCap = Paint.Cap.ROUND
+                        strokeJoin = Paint.Join.ROUND
+                    }
+                }
+                c.drawPath(path, paint)
+            }
+            c.restore()
+        }
 
         private fun render(context: Context, manager: AppWidgetManager, id: Int) {
             val app = context.applicationContext as LauncherApp

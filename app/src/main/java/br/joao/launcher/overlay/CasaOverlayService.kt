@@ -3,8 +3,11 @@ package br.joao.launcher.overlay
 import android.app.Service
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.os.IBinder
 import android.view.Gravity
@@ -25,8 +28,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Overlay flutuante do Casa (ar + TV), por cima de qualquer app, sem fechar o que está na tela.
- * Os botões agem na hora. Cores Café (dia) / Teatro (noite), seguindo o modo do celular.
- * Abrir de novo com ele aberto: fecha (alterna).
+ * Botão ⏻ liga/desliga o ar e a TV (verde quando ligado). Ar: − temp + Dormir. TV: vol− vol+ HDMI.
+ * Cores Café (dia) / Teatro (noite), seguindo o modo do celular. Abrir de novo com ele aberto: fecha.
  */
 class CasaOverlayService : Service() {
     private val wm by lazy { getSystemService(WindowManager::class.java) }
@@ -42,8 +45,9 @@ class CasaOverlayService : Service() {
     private var tempView: TextView? = null
     private var statusView: TextView? = null
     private var hdmiView: TextView? = null
-    private var acDot: View? = null
-    private var tvDot: View? = null
+    private var sleepView: TextView? = null
+    private var acPower: PowerButton? = null
+    private var tvPower: PowerButton? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var hdmi = 2
 
@@ -58,6 +62,8 @@ class CasaOverlayService : Service() {
     private val cMuted get() = if (night) 0xFF9AA0AA.toInt() else 0xFF5A5F66.toInt()
     private val cChip get() = if (night) 0xFF343945.toInt() else 0xFFE7E1D4.toInt()
     private val cAccent get() = if (night) 0xFFFFCF4A.toInt() else 0xFFC8372D.toInt()
+    private val cGreen get() = if (night) 0xFF5BBE8A.toInt() else 0xFF2E7D5B.toInt()
+    private val onGreen get() = if (night) 0xFF15171B.toInt() else Color.WHITE
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -76,12 +82,13 @@ class CasaOverlayService : Service() {
             casa.state.collect { st ->
                 tempView?.text = acText(st)
                 statusView?.text = acStatus(st)
-                acDot?.let { paintDot(it, st?.acOn == true) }
+                acPower?.setOn(st?.acOn == true)
+                sleepView?.let { paintChip(it, st?.acSleep == true) }
             }
         }
         scope.launch {
             tv.state.collect { st ->
-                tvDot?.let { paintDot(it, st.lgOn) }
+                tvPower?.setOn(st.lgOn)
                 hdmiView?.text = if (st.lgInputName.isNotBlank()) st.lgInputName else "HDMI"
             }
         }
@@ -89,50 +96,51 @@ class CasaOverlayService : Service() {
     }
 
     private fun show() {
-        val pad = dp(16)
+        val pad = dp(18)
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, dp(12), pad, pad)
+            setPadding(pad, pad, pad, dp(16))
             background = GradientDrawable().apply { cornerRadius = dp(26).toFloat(); setColor(cBg); setStroke(dp(1), cLine) }
         }
 
-        // Cabeçalho: "Casa" + status (modo/quarto) + fechar
+        // Cabeçalho: "Casa" (grande) + status (modo/quarto) + fechar
         val titleRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutParams = mw() }
         val titleCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
-        titleCol.addView(text("Casa", cInk, 15f, bold = true))
-        statusView = text("Controle rápido", cMuted, 12f)
+        titleCol.addView(text("Casa", cInk, 21f, bold = true))
+        statusView = text("Controle rápido", cMuted, 13f)
         titleCol.addView(statusView)
         titleRow.addView(titleCol)
         titleRow.addView(text("×", cMuted, 22f, bold = true).apply { setPadding(dp(14), dp(2), dp(6), dp(2)); setOnClickListener { stopSelf() } })
         enableDrag(titleRow)
         container.addView(titleRow)
-        container.addView(space(dp(12)))
+        container.addView(space(dp(16)))
 
-        // AR: ⬤ − 18° + modo (preenchendo a largura)
-        acDot = dot { casa.send("/ac?power=toggle") }
+        // AR: ⏻ − 23° + Dormir (preenchendo a largura)
+        acPower = powerBtn { casa.send("/ac?power=toggle") }
         tempView = TextView(this).apply {
-            text = "18°"; setTextColor(cInk); textSize = 17f; isSingleLine = true; gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, dp(10)); background = chipBg()
+            text = "23°"; setTextColor(cAccent); textSize = 19f; isSingleLine = true; gravity = Gravity.CENTER
+            setPadding(0, dp(13), 0, dp(13)); background = chipBg()
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(6) }
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(7) }
         }
-        container.addView(fillRow(acDot!!, "Ar",
+        sleepView = chipW("Dormir") { casa.send("/ac?sleep=toggle") }
+        container.addView(fillRow(acPower!!, "Ar",
             chipW("−") { casa.send("/ac?delta=-1") },
             tempView!!,
             chipW("+") { casa.send("/ac?delta=1") },
-            chipW("modo") { casa.send("/ac?mode=next") },
+            sleepView!!,
         ))
-        container.addView(space(dp(9)))
+        container.addView(space(dp(10)))
 
-        // TV: ⬤ vol− vol+ [entrada] (preenchendo a largura)
-        tvDot = dot { tv.lgPower() }
+        // TV: ⏻ vol− vol+ [entrada] (preenchendo a largura)
+        tvPower = powerBtn { tv.lgPower() }
         hdmiView = chipW("HDMI") { hdmi = hdmi % 3 + 1; tv.lg.input(hdmi) }
-        container.addView(fillRow(tvDot!!, "TV",
+        container.addView(fillRow(tvPower!!, "TV",
             chipW("vol −") { tv.lg.volumeDown() },
             chipW("vol +") { tv.lg.volumeUp() },
             hdmiView!!,
         ))
-        container.addView(space(dp(12)))
+        container.addView(space(dp(16)))
 
         // Abrir Casa (tela cheia: alarmes, cenas, TV box…)
         container.addView(chipWide("Abrir Casa  ›") { openCasaFull() })
@@ -141,7 +149,7 @@ class CasaOverlayService : Service() {
         val screenW = resources.displayMetrics.widthPixels
         lp.width = minOf(screenW - dp(24), dp(480))
         lp.height = WindowManager.LayoutParams.WRAP_CONTENT
-        lp.y = dp(90)
+        lp.y = dp(90) // acima da barra de gestos
         runCatching { wm.addView(container, lp) }
     }
 
@@ -154,7 +162,9 @@ class CasaOverlayService : Service() {
     private fun acStatus(st: CasaState?): String {
         if (st == null || !st.acConfigured) return "Controle rápido"
         val room = st.acRoom?.let { " · Quarto $it°" } ?: ""
-        return (if (st.acOn) st.acModeLabel.ifBlank { "Ligado" } else "Desligado") + room
+        val base = if (st.acOn) st.acModeLabel.ifBlank { "Ligado" } else "Desligado"
+        val sleep = if (st.acOn && st.acSleep) " · Dormir" else ""
+        return base + sleep + room
     }
 
     private fun openCasaFull() {
@@ -170,6 +180,7 @@ class CasaOverlayService : Service() {
 
     // --- construtores de view ---
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun dpf(v: Float) = v * resources.displayMetrics.density
     private fun mw() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
 
     private fun text(s: String, color: Int, size: Float, bold: Boolean = false) = TextView(this).apply {
@@ -179,42 +190,45 @@ class CasaOverlayService : Service() {
 
     private fun space(w: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(w, w) }
 
-    private fun chipBg() = GradientDrawable().apply { cornerRadius = dp(13).toFloat(); setColor(cChip) }
+    private fun chipBg() = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(cChip) }
 
     /** Chip que preenche a largura (peso), para as linhas do ar e da TV. */
     private fun chipW(label: String, onClick: () -> Unit) = TextView(this).apply {
-        text = label; setTextColor(cInk); textSize = 14f; isSingleLine = true; gravity = Gravity.CENTER
-        setPadding(dp(4), dp(10), dp(4), dp(10)); background = chipBg()
+        text = label; setTextColor(cInk); textSize = 15f; isSingleLine = true; gravity = Gravity.CENTER
+        setPadding(dp(4), dp(13), dp(4), dp(13)); background = chipBg()
         isClickable = true; setOnClickListener { onClick() }
-        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(6) }
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(7) }
     }
 
     /** Chip largo (botão "Abrir Casa"). */
     private fun chipWide(label: String, onClick: () -> Unit) = TextView(this).apply {
-        text = label; setTextColor(cInk); textSize = 15f; isSingleLine = true; gravity = Gravity.CENTER
-        setPadding(dp(14), dp(12), dp(14), dp(12)); background = chipBg()
+        text = label; setTextColor(cInk); textSize = 16f; isSingleLine = true; gravity = Gravity.CENTER
+        setPadding(dp(14), dp(15), dp(14), dp(15)); background = chipBg()
         isClickable = true; setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
     }
 
-    private fun dot(onClick: () -> Unit) = View(this).apply {
-        layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
-        isClickable = true; setOnClickListener { onClick() }
-        paintDot(this, false)
-    }
-
-    private fun paintDot(v: View, on: Boolean) {
-        v.background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            if (on) setColor(cAccent) else { setColor(Color.TRANSPARENT); setStroke(dp(2), cMuted) }
+    /** Pinta um chip como "ativo" (fundo verde) ou normal — usado no Dormir. */
+    private fun paintChip(v: TextView, active: Boolean) {
+        if (active) {
+            v.background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(cGreen) }
+            v.setTextColor(onGreen)
+        } else {
+            v.background = chipBg()
+            v.setTextColor(cInk)
         }
     }
 
-    /** Linha com ⬤ + rótulo fixos à esquerda e os chips preenchendo o resto da largura. */
-    private fun fillRow(dot: View, label: String, vararg chips: View): LinearLayout {
+    private fun powerBtn(onClick: () -> Unit) = PowerButton().apply {
+        layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+        isClickable = true; setOnClickListener { onClick() }
+    }
+
+    /** Linha com ⏻ + rótulo fixos à esquerda e os chips preenchendo o resto da largura. */
+    private fun fillRow(power: View, label: String, vararg chips: View): LinearLayout {
         val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutParams = mw() }
-        r.addView(dot)
-        r.addView(text(label, cMuted, 13f).apply { setPadding(dp(10), 0, dp(2), 0) })
+        r.addView(power)
+        r.addView(text(label, cMuted, 15f).apply { setPadding(dp(11), 0, dp(2), 0) })
         chips.forEach { r.addView(it) }
         return r
     }
@@ -243,5 +257,39 @@ class CasaOverlayService : Service() {
         runCatching { tv.stop() }
         scope.cancel()
         super.onDestroy()
+    }
+
+    /** Botão redondo de liga/desliga (símbolo ⏻ desenhado à mão, sem depender de fonte). */
+    private inner class PowerButton : View(this@CasaOverlayService) {
+        private var on = false
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        init { setWillNotDraw(false) }
+
+        fun setOn(v: Boolean) { if (on != v) { on = v; invalidate() } }
+
+        override fun onDraw(c: Canvas) {
+            val cx = width / 2f; val cy = height / 2f
+            val r = minOf(width, height) / 2f - dpf(1f)
+
+            // Fundo: verde quando ligado, vazado (contorno) quando desligado.
+            if (on) {
+                p.style = Paint.Style.FILL; p.color = cGreen
+                c.drawCircle(cx, cy, r, p)
+            } else {
+                p.style = Paint.Style.STROKE; p.strokeWidth = dpf(2f); p.color = cLine
+                c.drawCircle(cx, cy, r - dpf(1f), p)
+            }
+
+            // Símbolo de energia (arco com fenda no topo + risco vertical).
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = dpf(2.3f)
+            p.strokeCap = Paint.Cap.ROUND
+            p.color = if (on) onGreen else cMuted
+            val gr = r * 0.44f
+            val rect = RectF(cx - gr, cy - gr, cx + gr, cy + gr)
+            c.drawArc(rect, -62f, 304f, false, p) // fenda centrada no topo
+            c.drawLine(cx, cy - gr * 1.25f, cx, cy - gr * 0.1f, p)
+        }
     }
 }
