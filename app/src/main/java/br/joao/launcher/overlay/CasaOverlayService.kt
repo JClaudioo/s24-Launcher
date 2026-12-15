@@ -48,6 +48,8 @@ class CasaOverlayService : Service() {
     private var sleepView: TextView? = null
     private var acPower: PowerButton? = null
     private var tvPower: PowerButton? = null
+    private var acChips: List<TextView> = emptyList()
+    private var tvChips: List<TextView> = emptyList()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var hdmi = 2
 
@@ -80,15 +82,18 @@ class CasaOverlayService : Service() {
         show()
         scope.launch {
             casa.state.collect { st ->
+                val on = st?.acOn == true
                 tempView?.text = acText(st)
                 statusView?.text = acStatus(st)
-                acPower?.setOn(st?.acOn == true)
+                acPower?.setOn(on)
+                setRowEnabled(acChips, on)
                 sleepView?.let { paintChip(it, st?.acSleep == true) }
             }
         }
         scope.launch {
             tv.state.collect { st ->
                 tvPower?.setOn(st.lgOn)
+                setRowEnabled(tvChips, st.lgOn)
                 hdmiView?.text = if (st.lgInputName.isNotBlank()) st.lgInputName else "HDMI"
             }
         }
@@ -124,23 +129,24 @@ class CasaOverlayService : Service() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(7) }
         }
         sleepView = chipW("Dormir") { casa.send("/ac?sleep=toggle") }
-        container.addView(fillRow(acPower!!, "Ar",
-            chipW("−") { casa.send("/ac?delta=-1") },
-            tempView!!,
-            chipW("+") { casa.send("/ac?delta=1") },
-            sleepView!!,
-        ))
+        val acMinus = chipW("−") { casa.send("/ac?delta=-1") }
+        val acPlus = chipW("+") { casa.send("/ac?delta=1") }
+        acChips = listOf(acMinus, tempView!!, acPlus, sleepView!!)
+        container.addView(fillRow(acPower!!, "Ar", acMinus, tempView!!, acPlus, sleepView!!))
         container.addView(space(dp(10)))
 
         // TV: ⏻ vol− vol+ [entrada] (preenchendo a largura)
         tvPower = powerBtn { tv.lgPower() }
         hdmiView = chipW("HDMI") { hdmi = hdmi % 3 + 1; tv.lg.input(hdmi) }
-        container.addView(fillRow(tvPower!!, "TV",
-            chipW("vol −") { tv.lg.volumeDown() },
-            chipW("vol +") { tv.lg.volumeUp() },
-            hdmiView!!,
-        ))
+        val volDown = chipW("vol −") { tv.lg.volumeDown() }
+        val volUp = chipW("vol +") { tv.lg.volumeUp() }
+        tvChips = listOf(volDown, volUp, hdmiView!!)
+        container.addView(fillRow(tvPower!!, "TV", volDown, volUp, hdmiView!!))
         container.addView(space(dp(16)))
+
+        // Começam travados: só liberam depois de ligar o ar/TV no botão ⏻.
+        setRowEnabled(acChips, false)
+        setRowEnabled(tvChips, false)
 
         // Abrir Casa (tela cheia: alarmes, cenas, TV box…)
         container.addView(chipWide("Abrir Casa  ›") { openCasaFull() })
@@ -217,6 +223,11 @@ class CasaOverlayService : Service() {
             v.background = chipBg()
             v.setTextColor(cInk)
         }
+    }
+
+    /** Libera (ou trava) os botões de uma linha — ficam acessíveis só com o aparelho ligado. */
+    private fun setRowEnabled(chips: List<TextView>, enabled: Boolean) {
+        chips.forEach { it.isClickable = enabled; it.alpha = if (enabled) 1f else 0.38f }
     }
 
     private fun powerBtn(onClick: () -> Unit) = PowerButton().apply {

@@ -77,6 +77,7 @@
             android:targetActivity=".overlay.CasaOverlayActivity"
             android:exported="true"
             android:icon="@drawable/ic_sc_casa"
+            android:roundIcon="@drawable/ic_sc_casa"
             android:label="@string/sc_casa">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -88,6 +89,7 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:icon="@drawable/ic_sc_esportes"
+            android:roundIcon="@drawable/ic_sc_esportes"
             android:label="@string/sc_esportes">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -99,6 +101,7 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:icon="@drawable/ic_sc_financas"
+            android:roundIcon="@drawable/ic_sc_financas"
             android:label="@string/sc_financas">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
