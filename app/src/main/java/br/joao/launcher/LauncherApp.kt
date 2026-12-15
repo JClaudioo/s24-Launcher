@@ -3,6 +3,7 @@ package br.joao.launcher
 import android.app.Application
 import br.joao.launcher.data.BatteryMonitor
 import br.joao.launcher.data.WeatherRepository
+import br.joao.launcher.widget.BatteryWidget
 import br.joao.launcher.widget.LockWidget
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -61,7 +62,10 @@ class LauncherApp : Application() {
         }
         batteries.start()
         scope.launch {
-            batteries.items.collect { LockWidget.updateAll(this@LauncherApp) }
+            batteries.items.collect {
+                LockWidget.updateAll(this@LauncherApp)
+                BatteryWidget.updateAll(this@LauncherApp)
+            }
         }
     }
 }
