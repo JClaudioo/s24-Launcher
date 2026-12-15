@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Hospedar widgets de outros apps na tela inicial (o usuário autoriza cada widget na 1ª vez) -->
+    <uses-permission android:name="android.permission.BIND_APPWIDGET" />
     <!-- Atalho do app Finanças (liberado pela chave deste launcher no Finanças 0.6.0) -->
     <uses-permission android:name="com.joao.financas.permission.ATALHO" />
 

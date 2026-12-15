@@ -50,6 +50,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.key
+import androidx.compose.ui.viewinterop.AndroidView
+import android.view.View
 import br.joao.launcher.data.BatteryItem
 import br.joao.launcher.data.CasaState
 import br.joao.launcher.data.WeatherState
@@ -59,7 +62,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-class DockItem(val label: String, val glyph: String, val onClick: () -> Unit)
+class DockItem(val label: String, val glyph: String, val onClick: () -> Unit, val onLong: () -> Unit = {})
 
 class HomeActions(
     val playPause: () -> Unit,
@@ -82,6 +85,8 @@ class HomeActions(
     /** Pílula Finanças: toque = resumo do mês; toque longo = lançar direto. */
     val openFinancas: () -> Unit,
     val lancarFinancas: () -> Unit,
+    /** Zona de widget vazia: abre o seletor de widgets do sistema. */
+    val addWidget: () -> Unit,
 )
 
 private val ptBR = Locale("pt", "BR")
@@ -123,13 +128,12 @@ fun Modifier.tap(label: String? = null, onClick: () -> Unit): Modifier = this
 fun HomeScreen(
     now: LocalDateTime,
     weather: WeatherState?,
-    music: NowPlaying?,
-    hasMediaAccess: Boolean,
     batteries: List<BatteryItem>,
     casa: CasaState?,
     jogos: br.joao.launcher.data.JogosDay?,
     seguidoAoVivo: Boolean,
     dock: List<DockItem>,
+    widgetView: View?,
     actions: HomeActions,
 ) {
     Box(
@@ -167,10 +171,11 @@ fun HomeScreen(
             Spacer(Modifier.height(14.dp))
             Box(Modifier.padding(horizontal = 10.dp)) { ClockWeather(now, weather, actions.openWeather) }
             Spacer(Modifier.height(22.dp))
-            Box(Modifier.padding(horizontal = 10.dp)) { MusicPlayer(music, hasMediaAccess, actions) }
-            Spacer(Modifier.height(20.dp))
             // Baterias em gauge (estilo Samsung): só os aparelhos conectados aparecem
             Batteries(batteries)
+            Spacer(Modifier.height(12.dp))
+            // Zona de widget: embaixo das baterias (Fase 2: vira a pilha deslizável)
+            Box(Modifier.padding(horizontal = 10.dp)) { WidgetZone(widgetView, actions.addWidget) }
             Spacer(Modifier.height(12.dp))
             // três pílulas iguais, logo abaixo das baterias: Casa, Esportes e Finanças
             Row(
@@ -401,6 +406,39 @@ private fun BatteryGauge(b: BatteryItem) {
     }
 }
 
+/** Zona de widget (embaixo das baterias). Vazia: toque adiciona um widget. Cheia: mostra o widget
+ *  hospedado; o toque longo nele (tratado no próprio AppWidgetHostView) oferece remover. */
+@Composable
+private fun WidgetZone(view: View?, onAdd: () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    if (view == null) {
+        Box(
+            Modifier.fillMaxWidth().height(120.dp).clip(shape)
+                .background(Palette.Glass).border(1.dp, Palette.GlassLine, shape)
+                .tap("Adicionar widget", onAdd),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Glyph("plus", 18.dp, tint = Palette.InkSoft)
+                Spacer(Modifier.width(8.dp))
+                Txt("Adicionar widget", 13.5.sp, weight = FontWeight.Bold, color = Palette.InkSoft)
+            }
+        }
+    } else {
+        Box(Modifier.fillMaxWidth().height(120.dp).clip(shape)) {
+            key(view) {
+                AndroidView(
+                    factory = {
+                        (view.parent as? android.view.ViewGroup)?.removeView(view)
+                        view
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    }
+}
+
 /** Pílula "Casa", do mesmo tamanho de Esportes e Finanças. Toque abre o painel; toque longo = modo noturno. */
 @Composable
 private fun CasaPill(modifier: Modifier, onOpen: () -> Unit, onNight: () -> Unit) {
@@ -435,7 +473,12 @@ private fun Dock(items: List<DockItem>) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEach { item ->
-            Box(Modifier.size(52.dp).tap(item.label, item.onClick), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.size(52.dp)
+                    .semantics { contentDescription = item.label }
+                    .pointerInput(item) { detectTapGestures(onTap = { item.onClick() }, onLongPress = { item.onLong() }) },
+                contentAlignment = Alignment.Center,
+            ) {
                 Glyph(item.glyph, 26.dp)
             }
         }

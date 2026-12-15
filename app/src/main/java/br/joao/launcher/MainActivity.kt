@@ -60,6 +60,11 @@ import br.joao.launcher.data.Jogos
 import br.joao.launcher.data.JogosRepository
 import br.joao.launcher.data.SpAlerts
 import br.joao.launcher.widget.LockWidget
+import android.appwidget.AppWidgetHostView
+import android.appwidget.AppWidgetManager
+import br.joao.launcher.data.KnownApps
+import br.joao.launcher.widget.LauncherWidgetHost
+import br.joao.launcher.widget.WidgetPrefs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -72,6 +77,11 @@ class MainActivity : ComponentActivity() {
     private lateinit var weatherRepo: WeatherRepository
     private lateinit var casa: CasaClient
     private lateinit var tv: TvHub
+    private lateinit var widgetManager: AppWidgetManager
+    private lateinit var widgetHost: LauncherWidgetHost
+    private var homeWidgetView by mutableStateOf<AppWidgetHostView?>(null)
+    private val reqPickWidget = 1011
+    private val reqConfigWidget = 1012
 
     private var drawerOpen by mutableStateOf(false)
     /** Tela visível (entre onResume e onPause): só aí a troca de página é animada. */
@@ -116,6 +126,8 @@ class MainActivity : ComponentActivity() {
         weather = weatherRepo.cached()
         casa = CasaClient(this)
         tv = TvHub(this)
+        widgetManager = AppWidgetManager.getInstance(this)
+        widgetHost = LauncherWidgetHost(applicationContext)
 
         val missing = listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS)
             .filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
@@ -194,13 +206,12 @@ class MainActivity : ComponentActivity() {
                         HomeScreen(
                             now = now,
                             weather = weather,
-                            music = playing,
-                            hasMediaAccess = mediaAccess,
                             batteries = battery,
                             casa = casaState,
                             jogos = jogosHoje,
                             seguidoAoVivo = seguidoAoVivo,
                             dock = dock,
+                            widgetView = homeWidgetView,
                             actions = homeActions(),
                         )
                     } else {
@@ -241,11 +252,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        runCatching { widgetHost.startListening() }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        runCatching { widgetHost.stopListening() }
+    }
+
     override fun onResume() {
         super.onResume()
         resumed = true
         apps = appsRepo.load()
         dock = dockItems()
+        buildHomeWidget()
         batteries.start()
         mediaAccess = media.hasAccess()
         media.start()
@@ -293,18 +315,113 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** 5 pacotes padrão do dock (enquanto o usuário não escolhe). "" = slot a escolher. */
+    private fun defaultDockPkgs(): List<String> = listOf(
+        listOf("com.samsung.android.dialer", "com.google.android.dialer"),
+        listOf("com.whatsapp", "com.whatsapp.w4b"),
+        listOf("com.instagram.android"),
+        listOf("com.twitter.android"),
+        listOf("com.sec.android.app.camera", "com.google.android.GoogleCamera"),
+    ).map { opts -> opts.firstOrNull { Launch.isInstalled(this, it) } ?: "" }
+
     private fun dockItems(): List<DockItem> {
-        val candidates = listOf(
-            Triple("Telefone", "phone", listOf("com.samsung.android.dialer", "com.google.android.dialer")),
-            Triple("WhatsApp", "chat", listOf("com.whatsapp", "com.whatsapp.w4b")),
-            Triple("Instagram", "camsq", listOf("com.instagram.android")),
-            Triple("X", "x", listOf("com.twitter.android")),
-            Triple("Câmera", "camera", listOf("com.sec.android.app.camera", "com.google.android.GoogleCamera")),
-        )
-        return candidates.mapNotNull { (label, glyph, pkgs) ->
-            val pkg = pkgs.firstOrNull { Launch.isInstalled(this, it) } ?: return@mapNotNull null
-            DockItem(label, glyph) { Launch.pkg(this, pkg) }
+        val saved = WidgetPrefs.dock(this)
+        val pkgs = if (saved.isEmpty()) defaultDockPkgs() else saved
+        return pkgs.mapIndexed { index, pkg ->
+            val entry = apps.firstOrNull { it.packageName == pkg }
+            if (pkg.isBlank() || entry == null) {
+                DockItem("Escolher app", "plus", onClick = { pickDockApp(index) }, onLong = { pickDockApp(index) })
+            } else {
+                val glyph = entry.glyph ?: KnownApps.glyphs[pkg] ?: "grid"
+                DockItem(entry.label, glyph, onClick = { Launch.pkg(this, pkg) }, onLong = { pickDockApp(index) })
+            }
         }
+    }
+
+    /** Toque longo num espaço do dock: escolhe qual app fica ali. */
+    private fun pickDockApp(index: Int) {
+        val list = apps.sortedBy { it.label.lowercase(java.util.Locale("pt", "BR")) }
+        if (list.isEmpty()) { toast("Nenhum app para escolher"); return }
+        val labels = list.map { it.label }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("App para este espaço do dock")
+            .setItems(labels) { _, i ->
+                val cur = (WidgetPrefs.dock(this).ifEmpty { defaultDockPkgs() }).toMutableList()
+                while (cur.size <= index) cur.add("")
+                cur[index] = list[i].packageName
+                WidgetPrefs.setDock(this, cur)
+                dock = dockItems()
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    // ------------------------------------------------------------------ Widgets na tela inicial
+
+    /** Monta (ou limpa) a view do widget fixado na zona de widget. */
+    private fun buildHomeWidget() {
+        val id = WidgetPrefs.widgetId(this)
+        if (id < 0) { homeWidgetView = null; return }
+        val info = widgetManager.getAppWidgetInfo(id)
+        if (info == null) { WidgetPrefs.clearWidget(this); homeWidgetView = null; return }
+        val view = widgetHost.createView(applicationContext, id, info)
+        view.setAppWidget(id, info)
+        view.setOnLongClickListener { confirmRemoveWidget(); true }
+        homeWidgetView = view
+    }
+
+    /** Zona de widget vazia: abre o seletor de widgets do sistema. */
+    private fun addWidget() {
+        val id = widgetHost.allocateAppWidgetId()
+        val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_PICK).apply {
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            putParcelableArrayListExtra(AppWidgetManager.EXTRA_CUSTOM_INFO, ArrayList<android.os.Parcelable>())
+            putParcelableArrayListExtra(AppWidgetManager.EXTRA_CUSTOM_EXTRAS, ArrayList<android.os.Parcelable>())
+        }
+        runCatching { startActivityForResult(intent, reqPickWidget) }
+            .onFailure { widgetHost.deleteAppWidgetId(id); toast("Não consegui abrir a lista de widgets") }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val id = data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1) ?: -1
+        when (requestCode) {
+            reqPickWidget -> {
+                if (resultCode == RESULT_OK && id >= 0) {
+                    val info = widgetManager.getAppWidgetInfo(id)
+                    if (info?.configure != null) {
+                        runCatching {
+                            widgetHost.startAppWidgetConfigureActivityForResult(this, id, 0, reqConfigWidget, null)
+                        }.onFailure { saveWidget(id) }
+                    } else saveWidget(id)
+                } else if (id >= 0) widgetHost.deleteAppWidgetId(id)
+            }
+            reqConfigWidget -> {
+                if (resultCode == RESULT_OK && id >= 0) saveWidget(id)
+                else if (id >= 0) widgetHost.deleteAppWidgetId(id)
+            }
+        }
+    }
+
+    private fun saveWidget(id: Int) {
+        val old = WidgetPrefs.widgetId(this)
+        if (old >= 0 && old != id) widgetHost.deleteAppWidgetId(old)
+        WidgetPrefs.setWidgetId(this, id)
+        buildHomeWidget()
+    }
+
+    private fun confirmRemoveWidget() {
+        AlertDialog.Builder(this)
+            .setTitle("Remover este widget?")
+            .setPositiveButton("Remover") { _, _ ->
+                val id = WidgetPrefs.widgetId(this)
+                if (id >= 0) widgetHost.deleteAppWidgetId(id)
+                WidgetPrefs.clearWidget(this)
+                homeWidgetView = null
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun homeActions() = HomeActions(
@@ -326,6 +443,7 @@ class MainActivity : ComponentActivity() {
         notifications = { SystemActions.expandNotifications(this) },
         openJogos = { jogosOpen = true },
         claude = { SystemActions.claude(this) },
+        addWidget = { addWidget() },
         openFinancas = { finLancar = false; finOpen = true },
         lancarFinancas = {
             window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
