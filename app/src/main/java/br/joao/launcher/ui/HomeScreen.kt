@@ -174,10 +174,11 @@ fun HomeScreen(
             // Baterias em gauge (estilo Samsung): só os aparelhos conectados aparecem
             Batteries(batteries)
             Spacer(Modifier.height(12.dp))
-            // Zona de widget: embaixo das baterias (Fase 2: vira a pilha deslizável)
-            Box(Modifier.padding(horizontal = 10.dp)) { WidgetZone(widgetView, actions.addWidget) }
+            // Zona de widget livre: ocupa todo o espaço entre as baterias e as pílulas,
+            // para caber widgets de qualquer altura (Fase 2: vira a pilha deslizável)
+            WidgetZone(Modifier.weight(1f).padding(horizontal = 10.dp), widgetView, actions.addWidget)
             Spacer(Modifier.height(12.dp))
-            // três pílulas iguais, logo abaixo das baterias: Casa, Esportes e Finanças
+            // três pílulas iguais, descidas para logo acima do dock: Casa, Esportes e Finanças
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -186,7 +187,7 @@ fun HomeScreen(
                 EsportesPill(Modifier.weight(1f), seguidoAoVivo, actions.openJogos)
                 FinancasPill(Modifier.weight(1f), actions.openFinancas, actions.lancarFinancas)
             }
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(12.dp))
             PageDots(current = 0, onOther = actions.openDrawer)
             Spacer(Modifier.height(8.dp))
             // Modelo 4B: Claude e pesquisa em cima, dock de vidro por último
@@ -409,11 +410,12 @@ private fun BatteryGauge(b: BatteryItem) {
 /** Zona de widget (embaixo das baterias). Vazia: toque adiciona um widget. Cheia: mostra o widget
  *  hospedado; o toque longo nele (tratado no próprio AppWidgetHostView) oferece remover. */
 @Composable
-private fun WidgetZone(view: View?, onAdd: () -> Unit) {
+private fun WidgetZone(modifier: Modifier, view: View?, onAdd: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     if (view == null) {
+        // Vazia: a área livre inteira vira um "espaço para widget" tocável
         Box(
-            Modifier.fillMaxWidth().height(120.dp).clip(shape)
+            modifier.fillMaxWidth().clip(shape)
                 .background(Palette.Glass).border(1.dp, Palette.GlassLine, shape)
                 .tap("Adicionar widget", onAdd),
             contentAlignment = Alignment.Center,
@@ -425,14 +427,15 @@ private fun WidgetZone(view: View?, onAdd: () -> Unit) {
             }
         }
     } else {
-        Box(Modifier.fillMaxWidth().height(120.dp).clip(shape)) {
+        // Cheia: o widget fica no topo da área livre, com a altura dele (o resto fica livre)
+        Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             key(view) {
                 AndroidView(
                     factory = {
                         (view.parent as? android.view.ViewGroup)?.removeView(view)
                         view
                     },
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
