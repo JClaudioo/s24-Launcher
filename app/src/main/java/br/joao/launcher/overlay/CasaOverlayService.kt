@@ -133,6 +133,10 @@ class CasaOverlayService : Service() {
         })
 
         root = container
+        // Largura fixa (janela de overlay com WRAP encolhe para um fiapo): usa a largura da tela com margem.
+        val screenW = resources.displayMetrics.widthPixels
+        lp.width = minOf(screenW - dp(24), dp(480))
+        lp.height = WindowManager.LayoutParams.WRAP_CONTENT
         lp.y = dp(90)
         runCatching { wm.addView(container, lp) }
     }

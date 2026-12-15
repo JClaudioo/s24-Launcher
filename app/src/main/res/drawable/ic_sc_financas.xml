@@ -1,10 +1,7 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#C8372D" android:pathData="M54,54m-54,0a54,54 0 1,0 108,0a54,54 0 1,0 -108,0"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M54,30 L82,46 L82,51 L26,51 L26,46 Z"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M32,55 L38,55 L38,72 L32,72 Z"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M45,55 L51,55 L51,72 L45,72 Z"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M57,55 L63,55 L63,72 L57,72 Z"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M70,55 L76,55 L76,72 L70,72 Z"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M28,75 L80,75 L80,80 L28,80 Z"/>
+    <path android:fillColor="#2E7D5B" android:pathData="M0,0 L108,0 L108,108 L0,108 Z"/>
+    <!-- moeda branca com cifrão -->
+    <path android:fillColor="#FFFFFF" android:pathData="M54,54m-30,0a30,30 0 1,0 60,0a30,30 0 1,0 -60,0"/>
+    <path android:fillColor="#2E7D5B" android:pathData="M58.5,40 L51.5,40 L51.5,44.5 C45,45.2 41,48.5 41,53.2 C41,58.2 45.2,60.3 51,61.8 L51,69.5 C48,69 46,67.6 45,65.3 L40,67.5 C41.6,71.4 45.4,73.4 51.5,73.9 L51.5,78 L58.5,78 L58.5,73.8 C65,73 69,69.6 69,64.7 C69,59.6 64.6,57.5 58.5,56 L58.5,48.4 C60.6,48.9 62.2,50 63,51.8 L68,49.6 C66.4,46 63.3,44.3 58.5,43.9 Z M51.5,54.6 C49,53.8 48,52.9 48,51.6 C48,50.2 49,49.1 51.5,48.6 Z M58.5,63.1 C61.2,63.9 62,64.9 62,66.2 C62,67.7 60.8,68.8 58.5,69.3 Z"/>
 </vector>
