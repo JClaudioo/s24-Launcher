@@ -92,38 +92,43 @@ class LockWidget : AppWidgetProvider() {
         fun batteryBitmap(context: Context, items: List<BatteryItem>): Bitmap {
             val d = context.resources.displayMetrics.density
             val unit = 24 * d
-            val ring = unit * 2.3f            // diâmetro do anel (compacto, estilo Samsung)
-            val stroke = unit * 0.3f          // espessura do anel
-            val slot = ring * 1.85f           // espaço de cada aparelho (espalha pela largura)
-            val iconSize = ring * 0.46f       // ícone do aparelho no centro
-            val marginX = unit * 0.5f
-            val marginY = unit * 0.55f
-            val n = items.size.coerceAtLeast(1)
+            val gauge = unit * 2.0f           // diâmetro do medidor (pequeno, estilo Samsung)
+            val stroke = unit * 0.28f         // espessura do arco
+            val slot = gauge * 2.1f           // espaço de cada aparelho (pílula preenche a largura)
+            val iconSize = gauge * 0.46f      // ícone do aparelho no centro
+            val marginX = gauge * 0.9f
+            val marginY = gauge * 0.42f
+
+            // Lugares fixos como na Samsung: celular, relógio e fones (cinza quando desconectados).
+            val byKind = items.associateBy { it.kind }
+            val slots = listOf(DeviceKind.PHONE, DeviceKind.WATCH, DeviceKind.BUDS)
+                .map { byKind[it] ?: BatteryItem(it, -1) }
+            val n = slots.size
 
             val w = (slot * n + marginX * 2).toInt().coerceAtLeast(1)
-            val h = (ring + marginY * 2).toInt().coerceAtLeast(1)
+            val h = (gauge + marginY * 2).toInt().coerceAtLeast(1)
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
 
             // Pílula de fundo escura (lê em qualquer papel de parede).
             c.drawRoundRect(
-                RectF(0f, 0f, w.toFloat(), h.toFloat()), h * 0.42f, h * 0.42f,
+                RectF(0f, 0f, w.toFloat(), h.toFloat()), h * 0.46f, h * 0.46f,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE60D0F12.toInt() },
             )
 
             val cy = h / 2f
-            items.forEachIndexed { i, b ->
+            slots.forEachIndexed { i, b ->
                 val cx = marginX + slot * i + slot / 2f
                 val col = levelColor(b.level)
                 val inset = stroke / 2f + 1f * d
-                val rect = RectF(cx - ring / 2f + inset, cy - ring / 2f + inset, cx + ring / 2f - inset, cy + ring / 2f - inset)
+                val rect = RectF(cx - gauge / 2f + inset, cy - gauge / 2f + inset, cx + gauge / 2f - inset, cy + gauge / 2f - inset)
 
-                // Trilho (anel apagado) + progresso colorido.
-                c.drawArc(rect, 0f, 360f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE; strokeWidth = stroke; color = 0x2BFFFFFF
+                // Medidor em arco aberto embaixo (270°), como o da Samsung.
+                c.drawArc(rect, 135f, 270f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE; strokeWidth = stroke; color = 0x2BFFFFFF; strokeCap = Paint.Cap.ROUND
                 })
                 if (b.level in 0..100) {
-                    c.drawArc(rect, -90f, 360f * (b.level / 100f), false, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    c.drawArc(rect, 135f, 270f * (b.level / 100f), false, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         style = Paint.Style.STROKE; strokeWidth = stroke; color = col; strokeCap = Paint.Cap.ROUND
                     })
                 }
