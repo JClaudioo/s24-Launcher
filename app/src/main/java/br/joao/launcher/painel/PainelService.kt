@@ -5,7 +5,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.bluetooth.BluetoothA2dp
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothHeadset
+import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -55,6 +58,7 @@ class PainelService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var pilula: View? = null
     private var media: MediaMonitor? = null
+    private var mediaIniciado = false
     private var receiversOk = false
 
     override fun onBind(i: Intent?): IBinder? = null
@@ -63,23 +67,44 @@ class PainelService : Service() {
         super.onCreate()
         wm = getSystemService(WindowManager::class.java)
         Torch.observar(this)
-        media = MediaMonitor(this).also { if (it.hasAccess()) runCatching { it.start() } }
+        media = MediaMonitor(this)
+        garantirMedia()
         registrarAvisos()
     }
 
+    /** Liga o MediaMonitor assim que o acesso a notificações existir (checa a cada abertura). */
+    private fun garantirMedia() {
+        val m = media ?: return
+        if (mediaIniciado) return
+        if (m.hasAccess()) {
+            runCatching { m.start() }
+            mediaIniciado = true
+        }
+    }
+
     // ---------- avisos da pílula (carregando, bluetooth) ----------
+
+    private var ultimoBt = 0L
 
     private val receptor = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.action) {
                 Intent.ACTION_POWER_CONNECTED ->
                     mostrarPilula(R.drawable.ic_raio, "${nivelBateria()}%", "carregando")
-                BluetoothDevice.ACTION_ACL_CONNECTED -> {
-                    val nome = nomeDispositivo(i)
-                    mostrarPilula(R.drawable.ic_bt, nome, bateriaDeFone()?.let { "$it%" } ?: "conectado")
-                }
+                BluetoothDevice.ACTION_ACL_CONNECTED -> avisoBt(i)
+                BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED,
+                BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED ->
+                    if (i.getIntExtra(BluetoothProfile.EXTRA_STATE, -1) == BluetoothProfile.STATE_CONNECTED) avisoBt(i)
             }
         }
+    }
+
+    /** Evita pílulas duplicadas quando A2DP e headset disparam juntos. */
+    private fun avisoBt(i: Intent) {
+        val agora = System.currentTimeMillis()
+        if (agora - ultimoBt < 1500) return
+        ultimoBt = agora
+        mostrarPilula(R.drawable.ic_bt, nomeDispositivo(i), bateriaDeFone()?.let { "$it%" } ?: "conectado")
     }
 
     private fun registrarAvisos() {
@@ -87,6 +112,8 @@ class PainelService : Service() {
         val f = IntentFilter().apply {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
+            addAction(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
         }
         runCatching { registerReceiver(receptor, f, Context.RECEIVER_NOT_EXPORTED) }
         receiversOk = true
@@ -287,6 +314,7 @@ class PainelService : Service() {
 
     private fun abrirPainel() {
         if (painel != null) return
+        garantirMedia()
         alca?.let { it.visibility = View.GONE }
 
         val d = escuro()
