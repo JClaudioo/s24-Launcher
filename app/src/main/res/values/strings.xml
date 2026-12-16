@@ -4,8 +4,6 @@
     <string name="media_listener_label">Launcher S24 – música</string>
     <string name="widget_label">Baterias e clima</string>
     <string name="widget_description">Baterias do celular, relógio e fones (quando conectados) e o clima</string>
-    <string name="ilha_label">Ilha da câmera (Launcher S24)</string>
-    <string name="ilha_desc">Mostra o placar dos jogos seguidos à esquerda da câmera e a música à direita, por cima de qualquer app. Só desenha a ilha: não lê nada da tela.</string>
     <!-- Atalhos (painel Edge) -->
     <string name="sc_casa">Casa</string>
     <string name="sc_casa_long">Casa (ar, TV, Echo)</string>
