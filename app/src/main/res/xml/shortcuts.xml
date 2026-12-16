@@ -42,6 +42,6 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="br.joao.launcher"
-            android:targetClass="br.joao.launcher.painel.PainelActivity" />
+            android:targetClass="br.joao.launcher.painel.PainelConfigActivity" />
     </shortcut>
 </shortcuts>

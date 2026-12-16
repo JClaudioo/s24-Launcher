@@ -13,13 +13,17 @@ object PainelPrefs {
     fun lado(c: Context): String = sp(c).getString("lado", "end") ?: "end"
     fun setLado(c: Context, v: String) = sp(c).edit().putString("lado", v).apply()
 
-    /** Transparência do painel: 0..255 (quanto maior, mais opaco). */
-    fun alpha(c: Context): Int = sp(c).getInt("alpha", 0xE6)
-    fun setAlpha(c: Context, v: Int) = sp(c).edit().putInt("alpha", v.coerceIn(0xB0, 0xFF)).apply()
+    /** Transparência do painel: 0..255 (quanto maior, mais opaco). Começa bem opaco. */
+    fun alpha(c: Context): Int = sp(c).getInt("alpha", 0xF0)
+    fun setAlpha(c: Context, v: Int) = sp(c).edit().putInt("alpha", v.coerceIn(0xC0, 0xFF)).apply()
 
     /** Colunas da grade (2 por padrão; 3 deixa o painel mais largo). */
     fun colunas(c: Context): Int = sp(c).getInt("colunas", 2).coerceIn(2, 4)
     fun setColunas(c: Context, v: Int) = sp(c).edit().putInt("colunas", v.coerceIn(2, 4)).apply()
+
+    /** Posição vertical da alça: 0 (topo) a 100 (base); 50 = meio. */
+    fun alcaPos(c: Context): Int = sp(c).getInt("alca_pos", 50).coerceIn(0, 100)
+    fun setAlcaPos(c: Context, v: Int) = sp(c).edit().putInt("alca_pos", v.coerceIn(0, 100)).apply()
 
     /** Apps escolhidos (pacotes, em ordem). Vazio = usa a lista padrão. */
     fun apps(c: Context): List<String> =

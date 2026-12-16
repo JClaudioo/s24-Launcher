@@ -180,6 +180,12 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- Configuração do painel lateral -->
+        <activity
+            android:name=".painel.PainelConfigActivity"
+            android:exported="true"
+            android:label="@string/sc_painel" />
+
         <service
             android:name=".painel.PainelService"
             android:exported="false"

@@ -53,8 +53,16 @@ class PainelService : Service() {
         }
         wm = getSystemService(WindowManager::class.java)
         subirEmPrimeiroPlano()
-        if (alca == null && Settings.canDrawOverlays(this)) mostrarAlca()
+        if (intent?.action == ACTION_RECRIAR) recriarAlca()
+        else if (alca == null && Settings.canDrawOverlays(this)) mostrarAlca()
         return START_STICKY
+    }
+
+    /** Recria a alça na posição/lado atuais (após mudar na config). */
+    private fun recriarAlca() {
+        runCatching { painel?.let { wm.removeView(it) } }; painel = null
+        runCatching { alca?.let { wm.removeView(it) } }; alca = null
+        if (Settings.canDrawOverlays(this)) mostrarAlca()
     }
 
     override fun onDestroy() {
@@ -116,10 +124,13 @@ class PainelService : Service() {
             )
         }
 
+        val alturaAlca = dp(150).toInt()
         val lp = params().apply {
             width = dp(28).toInt()
-            height = dp(150).toInt()
-            gravity = ladoGravity() or Gravity.CENTER_VERTICAL
+            height = alturaAlca
+            gravity = ladoGravity() or Gravity.TOP
+            y = ((telaAltura() - alturaAlca) * (PainelPrefs.alcaPos(this@PainelService) / 100f))
+                .toInt().coerceAtLeast(0)
         }
 
         var x0 = 0f
@@ -214,6 +225,9 @@ class PainelService : Service() {
     }
 
     private fun montarConteudo(col: LinearLayout, d: Boolean, colunas: Int) {
+        // engrenagem (abre a configuração)
+        col.addView(cabecalho(d))
+
         // bateria (reaproveita o desenho do widget, mas na cor do tema: sem pílula escura)
         runCatching {
             val trilho = if (d) 0x2BFFFFFF else 0x22000000
@@ -332,6 +346,27 @@ class PainelService : Service() {
         return tile
     }
 
+    private fun cabecalho(d: Boolean): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2).toInt(), 0, dp(2).toInt(), dp(4).toInt())
+        }
+        row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)) // empurra a engrenagem pro fim
+        row.addView(
+            ImageView(this).apply {
+                setImageDrawable(resDrawable(R.drawable.ic_config))
+                setColorFilter(corSub(d))
+                background = fundoToque(d)
+                setPadding(dp(6).toInt(), dp(6).toInt(), dp(6).toInt(), dp(6).toInt())
+                isClickable = true
+                setOnClickListener { abrirConfig() }
+            },
+            LinearLayout.LayoutParams(dp(34).toInt(), dp(34).toInt()),
+        )
+        return row
+    }
+
     private fun titulo(t: String, d: Boolean) = TextView(this).apply {
         text = t.uppercase()
         setTextColor(corSub(d))
@@ -351,6 +386,16 @@ class PainelService : Service() {
     }
 
     // ---------- ações ----------
+
+    private fun abrirConfig() {
+        fecharPainel()
+        runCatching {
+            startActivity(
+                Intent(this, PainelConfigActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
 
     private fun abrirCasa() {
         fecharPainel()
@@ -394,8 +439,7 @@ class PainelService : Service() {
         return h < 6 || h >= 18
     }
     private fun corCard(d: Boolean): Int {
-        // no claro a transparência atrapalha a leitura → deixa bem mais opaco
-        val a = if (d) PainelPrefs.alpha(this) else maxOf(PainelPrefs.alpha(this), 0xF4)
+        val a = PainelPrefs.alpha(this)
         return (a shl 24) or (if (d) 0x272A30 else 0xF3EFE6)
     }
     private fun corInk(d: Boolean) = if (d) 0xFFF0F1F3.toInt() else 0xFF22201C.toInt()
@@ -428,6 +472,7 @@ class PainelService : Service() {
 
     companion object {
         const val ACTION_DESLIGAR = "br.joao.launcher.PAINEL_DESLIGAR"
+        const val ACTION_RECRIAR = "br.joao.launcher.PAINEL_RECRIAR"
 
         /** Liga o painel se estiver habilitado e com permissão de overlay. */
         fun garantir(ctx: Context) {
