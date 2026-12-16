@@ -356,13 +356,17 @@ class PainelService : Service() {
         row.addView(
             ImageView(this).apply {
                 setImageDrawable(resDrawable(R.drawable.ic_config))
-                setColorFilter(corSub(d))
-                background = fundoToque(d)
-                setPadding(dp(6).toInt(), dp(6).toInt(), dp(6).toInt(), dp(6).toInt())
+                setColorFilter(corInk(d))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(12f)
+                    setColor(corChip(d))
+                }
+                setPadding(dp(9).toInt(), dp(9).toInt(), dp(9).toInt(), dp(9).toInt())
                 isClickable = true
                 setOnClickListener { abrirConfig() }
             },
-            LinearLayout.LayoutParams(dp(34).toInt(), dp(34).toInt()),
+            LinearLayout.LayoutParams(dp(42).toInt(), dp(42).toInt()),
         )
         return row
     }
