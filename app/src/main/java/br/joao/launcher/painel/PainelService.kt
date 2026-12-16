@@ -5,14 +5,20 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.bluetooth.BluetoothDevice
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.os.BatteryManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
@@ -24,10 +30,13 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.widget.NestedScrollView
+import br.joao.launcher.LauncherApp
 import br.joao.launcher.MainActivity
 import br.joao.launcher.R
 import br.joao.launcher.data.Launch
+import br.joao.launcher.media.MediaMonitor
 import br.joao.launcher.overlay.CasaOverlayActivity
 import br.joao.launcher.widget.LockWidget
 import java.util.Calendar
@@ -43,7 +52,117 @@ class PainelService : Service() {
     private var alca: View? = null
     private var painel: View? = null
 
+    private val handler = Handler(Looper.getMainLooper())
+    private var pilula: View? = null
+    private var media: MediaMonitor? = null
+    private var receiversOk = false
+
     override fun onBind(i: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        wm = getSystemService(WindowManager::class.java)
+        Torch.observar(this)
+        media = MediaMonitor(this).also { if (it.hasAccess()) runCatching { it.start() } }
+        registrarAvisos()
+    }
+
+    // ---------- avisos da pílula (carregando, bluetooth) ----------
+
+    private val receptor = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            when (i.action) {
+                Intent.ACTION_POWER_CONNECTED ->
+                    mostrarPilula(R.drawable.ic_raio, "${nivelBateria()}%", "carregando")
+                BluetoothDevice.ACTION_ACL_CONNECTED -> {
+                    val nome = nomeDispositivo(i)
+                    mostrarPilula(R.drawable.ic_bt, nome, bateriaDeFone()?.let { "$it%" } ?: "conectado")
+                }
+            }
+        }
+    }
+
+    private fun registrarAvisos() {
+        if (receiversOk) return
+        val f = IntentFilter().apply {
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+        }
+        runCatching { registerReceiver(receptor, f, Context.RECEIVER_NOT_EXPORTED) }
+        receiversOk = true
+    }
+
+    private fun nivelBateria(): Int {
+        val bm = getSystemService(BatteryManager::class.java)
+        return bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+    }
+
+    private fun bateriaDeFone(): Int? = runCatching {
+        (application as LauncherApp).batteries.items.value
+            .firstOrNull { it.kind.name == "BUDS" && it.level in 0..100 }?.level
+    }.getOrNull()
+
+    private fun nomeDispositivo(i: Intent): String {
+        val dev = i.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
+        return runCatching { dev?.name }.getOrNull() ?: "Bluetooth"
+    }
+
+    /** Pílula escura (estilo ilha) logo abaixo da câmera; some sozinha. */
+    private fun mostrarPilula(iconRes: Int, texto: String, sub: String?) {
+        if (!Settings.canDrawOverlays(this)) return
+        handler.removeCallbacksAndMessages(null)
+        esconderPilula()
+        val caixa = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16).toInt(), dp(9).toInt(), dp(16).toInt(), dp(9).toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(22f)
+                setColor(0xF015171A.toInt())
+            }
+            addView(
+                ImageView(this@PainelService).apply {
+                    setImageDrawable(resDrawable(iconRes)); setColorFilter(0xFF5BBE8A.toInt())
+                },
+                LinearLayout.LayoutParams(dp(20).toInt(), dp(20).toInt()),
+            )
+            addView(
+                TextView(this@PainelService).apply {
+                    text = texto; setTextColor(0xFFF0F1F3.toInt()); textSize = 14f
+                    setPadding(dp(10).toInt(), 0, 0, 0); maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                },
+            )
+            if (!sub.isNullOrBlank()) addView(
+                TextView(this@PainelService).apply {
+                    text = sub; setTextColor(0xFFA6ABB5.toInt()); textSize = 13f
+                    setPadding(dp(8).toInt(), 0, 0, 0); maxLines = 1
+                },
+            )
+        }
+        val lp = params().apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = alturaBarra() + dp(6).toInt()
+        }
+        pilula = caixa
+        runCatching { wm.addView(caixa, lp) }
+        caixa.alpha = 0f; caixa.scaleX = 0.85f; caixa.scaleY = 0.85f
+        caixa.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(160).start()
+        handler.postDelayed({ esconderPilula() }, 4000)
+    }
+
+    private fun esconderPilula() {
+        val p = pilula ?: return
+        pilula = null
+        p.animate().alpha(0f).scaleX(0.85f).scaleY(0.85f).setDuration(140)
+            .withEndAction { runCatching { wm.removeView(p) } }.start()
+    }
+
+    private fun alturaBarra(): Int {
+        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (id > 0) resources.getDimensionPixelSize(id) else dp(28).toInt()
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_DESLIGAR) {
@@ -66,9 +185,13 @@ class PainelService : Service() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        runCatching { if (receiversOk) unregisterReceiver(receptor) }
+        runCatching { media?.stop() }
         runCatching { alca?.let { wm.removeView(it) } }
         runCatching { painel?.let { wm.removeView(it) } }
-        alca = null; painel = null
+        runCatching { pilula?.let { wm.removeView(it) } }
+        alca = null; painel = null; pilula = null
         super.onDestroy()
     }
 
@@ -263,9 +386,81 @@ class PainelService : Service() {
             }.chunked(colunas).forEach { col.addView(linhaDeTiles(it, colunas, d)) }
         }
 
+        // tocando agora (mini player)
+        linhaMusica(d)?.let {
+            col.addView(espaco(dp(14).toInt()))
+            col.addView(titulo("Tocando agora", d))
+            col.addView(it)
+        }
+
         // lanterna
         col.addView(espaco(dp(14).toInt()))
         col.addView(tileLanterna(d))
+    }
+
+    private fun linhaMusica(d: Boolean): View? {
+        val np = media?.state?.value ?: return null
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10).toInt(), dp(8).toInt(), dp(10).toInt(), dp(8).toInt())
+            background = fundoToque(d)
+            isClickable = true
+            setOnClickListener { fecharPainel(); Launch.pkg(this@PainelService, np.packageName) }
+        }
+        val capa = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            clipToOutline = true
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE; cornerRadius = dp(8f); setColor(corChip(d))
+            }
+        }
+        val bmp = runCatching { np.art?.asAndroidBitmap() }.getOrNull()
+        if (bmp != null) capa.setImageBitmap(bmp) else capa.setImageDrawable(iconeApp(np.packageName))
+        row.addView(capa, LinearLayout.LayoutParams(dp(40).toInt(), dp(40).toInt()))
+
+        val textos = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        textos.addView(
+            TextView(this).apply {
+                text = np.title.ifBlank { nomeApp(np.packageName) }
+                setTextColor(corInk(d)); textSize = 14f; maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            },
+        )
+        if (np.artist.isNotBlank()) textos.addView(
+            TextView(this).apply {
+                text = np.artist; setTextColor(corSub(d)); textSize = 12f; maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            },
+        )
+        row.addView(
+            textos,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(10).toInt(); marginEnd = dp(4).toInt()
+            },
+        )
+
+        var tocando = np.playing
+        val playPause = ImageView(this).apply {
+            setImageDrawable(resDrawable(if (tocando) R.drawable.ic_pause else R.drawable.ic_play))
+            setColorFilter(corInk(d))
+            setPadding(dp(6).toInt(), dp(6).toInt(), dp(6).toInt(), dp(6).toInt())
+            isClickable = true
+            setOnClickListener {
+                media?.playPause()
+                tocando = !tocando
+                setImageDrawable(resDrawable(if (tocando) R.drawable.ic_pause else R.drawable.ic_play))
+            }
+        }
+        val proxima = ImageView(this).apply {
+            setImageDrawable(resDrawable(R.drawable.ic_next)); setColorFilter(corInk(d))
+            setPadding(dp(6).toInt(), dp(6).toInt(), dp(6).toInt(), dp(6).toInt())
+            isClickable = true
+            setOnClickListener { media?.next() }
+        }
+        row.addView(playPause, LinearLayout.LayoutParams(dp(34).toInt(), dp(34).toInt()))
+        row.addView(proxima, LinearLayout.LayoutParams(dp(34).toInt(), dp(34).toInt()))
+        return row
     }
 
     // ---------- peças de UI ----------
@@ -340,7 +535,11 @@ class PainelService : Service() {
         }
         tile.addView(icon, LinearLayout.LayoutParams(dp(24).toInt(), dp(24).toInt()))
         tile.addView(txt)
-        tile.setOnClickListener { Torch.alternar(this); pintar() }
+        tile.setOnClickListener {
+            val on = Torch.alternar(this)
+            pintar()
+            mostrarPilula(R.drawable.ic_lanterna, "Lanterna", if (on) "ligada" else "desligada")
+        }
         pintar()
         tileLanternaView = tile
         return tile
