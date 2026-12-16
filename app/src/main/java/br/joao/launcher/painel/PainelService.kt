@@ -5,15 +5,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.bluetooth.BluetoothA2dp
-import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothHeadset
-import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -38,10 +35,16 @@ import androidx.core.widget.NestedScrollView
 import br.joao.launcher.LauncherApp
 import br.joao.launcher.MainActivity
 import br.joao.launcher.R
+import br.joao.launcher.data.BatteryItem
+import br.joao.launcher.data.DeviceKind
 import br.joao.launcher.data.Launch
 import br.joao.launcher.media.MediaMonitor
+import br.joao.launcher.media.NowPlaying
 import br.joao.launcher.overlay.CasaOverlayActivity
 import br.joao.launcher.widget.LockWidget
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import java.util.Calendar
 
 /**
@@ -56,6 +59,7 @@ class PainelService : Service() {
     private var painel: View? = null
 
     private val handler = Handler(Looper.getMainLooper())
+    private val escopo = MainScope()
     private var pilula: View? = null
     private var media: MediaMonitor? = null
     private var mediaIniciado = false
@@ -84,39 +88,22 @@ class PainelService : Service() {
 
     // ---------- avisos da pílula (carregando, bluetooth) ----------
 
-    private var ultimoBt = 0L
-
     private val receptor = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
-            when (i.action) {
-                Intent.ACTION_POWER_CONNECTED ->
-                    mostrarPilula(R.drawable.ic_raio, "${nivelBateria()}%", "carregando")
-                BluetoothDevice.ACTION_ACL_CONNECTED -> avisoBt(i)
-                BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED,
-                BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED ->
-                    if (i.getIntExtra(BluetoothProfile.EXTRA_STATE, -1) == BluetoothProfile.STATE_CONNECTED) avisoBt(i)
-            }
+            if (i.action == Intent.ACTION_POWER_CONNECTED)
+                mostrarPilula(R.drawable.ic_raio, "${nivelBateria()}%", "carregando")
         }
-    }
-
-    /** Evita pílulas duplicadas quando A2DP e headset disparam juntos. */
-    private fun avisoBt(i: Intent) {
-        val agora = System.currentTimeMillis()
-        if (agora - ultimoBt < 1500) return
-        ultimoBt = agora
-        mostrarPilula(R.drawable.ic_bt, nomeDispositivo(i), bateriaDeFone()?.let { "$it%" } ?: "conectado")
     }
 
     private fun registrarAvisos() {
         if (receiversOk) return
-        val f = IntentFilter().apply {
-            addAction(Intent.ACTION_POWER_CONNECTED)
-            addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
-            addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
-            addAction(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
+        runCatching {
+            registerReceiver(receptor, IntentFilter(Intent.ACTION_POWER_CONNECTED), Context.RECEIVER_NOT_EXPORTED)
         }
-        runCatching { registerReceiver(receptor, f, Context.RECEIVER_NOT_EXPORTED) }
         receiversOk = true
+        // Bluetooth e música vêm dos fluxos (confiável, sem depender de broadcast)
+        escopo.launch { (application as LauncherApp).batteries.items.collect { detectarFone(it) } }
+        escopo.launch { media?.state?.collect { detectarMusica(it) } }
     }
 
     private fun nivelBateria(): Int {
@@ -124,21 +111,39 @@ class PainelService : Service() {
         return bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
     }
 
-    private fun bateriaDeFone(): Int? = runCatching {
-        (application as LauncherApp).batteries.items.value
-            .firstOrNull { it.kind.name == "BUDS" && it.level in 0..100 }?.level
-    }.getOrNull()
+    // Bluetooth: dispara quando um fone/relógio novo aparece no monitor de bateria
+    private var fonesAntes: Set<String> = emptySet()
+    private var primeiraBateria = true
+    private fun detectarFone(lista: List<BatteryItem>) {
+        val conectados = lista.filter { it.kind == DeviceKind.BUDS || it.kind == DeviceKind.WATCH }
+        val chaves = conectados.map { it.kind.name + it.address }.toSet()
+        if (!primeiraBateria) {
+            val novos = chaves - fonesAntes
+            conectados.firstOrNull { (it.kind.name + it.address) in novos }?.let { item ->
+                val sub = item.level.takeIf { it in 0..100 }?.let { "$it%" } ?: "conectado"
+                mostrarPilula(R.drawable.ic_bt, item.kind.label, sub)
+            }
+        }
+        fonesAntes = chaves
+        primeiraBateria = false
+    }
 
-    private fun nomeDispositivo(i: Intent): String {
-        val dev = i.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
-        return runCatching { dev?.name }.getOrNull() ?: "Bluetooth"
+    // Música: só a capa do álbum, ao trocar de faixa
+    private var ultimaFaixa: String? = null
+    private var primeiraMusica = true
+    private fun detectarMusica(np: NowPlaying?) {
+        val id = np?.let { it.mediaId.ifBlank { it.title } }
+        if (np != null && !id.isNullOrBlank() && id != ultimaFaixa) {
+            ultimaFaixa = id
+            val bmp = runCatching { np.art?.asAndroidBitmap() }.getOrNull()
+            if (!primeiraMusica && bmp != null && np.playing) mostrarCapaPilula(bmp)
+        }
+        if (np == null) ultimaFaixa = null
+        primeiraMusica = false
     }
 
     /** Pílula escura (estilo ilha) logo abaixo da câmera; some sozinha. */
     private fun mostrarPilula(iconRes: Int, texto: String, sub: String?) {
-        if (!Settings.canDrawOverlays(this)) return
-        handler.removeCallbacksAndMessages(null)
-        esconderPilula()
         val caixa = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -168,14 +173,44 @@ class PainelService : Service() {
                 },
             )
         }
+        exibirPilula(caixa)
+    }
+
+    /** Pílula só com a capa do álbum (música), sem texto. */
+    private fun mostrarCapaPilula(bmp: Bitmap) {
+        val caixa = FrameLayout(this).apply {
+            setPadding(dp(5).toInt(), dp(5).toInt(), dp(5).toInt(), dp(5).toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE; cornerRadius = dp(20f); setColor(0xF015171A.toInt())
+            }
+            addView(
+                ImageView(this@PainelService).apply {
+                    setImageBitmap(bmp)
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    clipToOutline = true
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE; cornerRadius = dp(15f); setColor(0xFF2A2E34.toInt())
+                    }
+                },
+                FrameLayout.LayoutParams(dp(42).toInt(), dp(42).toInt()),
+            )
+        }
+        exibirPilula(caixa)
+    }
+
+    /** Coloca a pílula logo abaixo da câmera, anima e some em ~4s. */
+    private fun exibirPilula(view: View) {
+        if (!Settings.canDrawOverlays(this)) return
+        handler.removeCallbacksAndMessages(null)
+        esconderPilula()
         val lp = params().apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             y = alturaBarra() + dp(6).toInt()
         }
-        pilula = caixa
-        runCatching { wm.addView(caixa, lp) }
-        caixa.alpha = 0f; caixa.scaleX = 0.85f; caixa.scaleY = 0.85f
-        caixa.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(160).start()
+        pilula = view
+        runCatching { wm.addView(view, lp) }
+        view.alpha = 0f; view.scaleX = 0.85f; view.scaleY = 0.85f
+        view.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(160).start()
         handler.postDelayed({ esconderPilula() }, 4000)
     }
 
@@ -213,6 +248,7 @@ class PainelService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        runCatching { escopo.cancel() }
         runCatching { if (receiversOk) unregisterReceiver(receptor) }
         runCatching { media?.stop() }
         runCatching { alca?.let { wm.removeView(it) } }
