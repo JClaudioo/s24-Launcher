@@ -17,6 +17,10 @@ object PainelPrefs {
     fun alpha(c: Context): Int = sp(c).getInt("alpha", 0xE6)
     fun setAlpha(c: Context, v: Int) = sp(c).edit().putInt("alpha", v.coerceIn(0xB0, 0xFF)).apply()
 
+    /** Colunas da grade (2 por padrão; 3 deixa o painel mais largo). */
+    fun colunas(c: Context): Int = sp(c).getInt("colunas", 2).coerceIn(2, 4)
+    fun setColunas(c: Context, v: Int) = sp(c).edit().putInt("colunas", v.coerceIn(2, 4)).apply()
+
     /** Apps escolhidos (pacotes, em ordem). Vazio = usa a lista padrão. */
     fun apps(c: Context): List<String> =
         sp(c).getString("apps", "")!!.split("\n").map { it.trim() }.filter { it.isNotEmpty() }

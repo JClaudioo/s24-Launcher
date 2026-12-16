@@ -89,7 +89,12 @@ class LockWidget : AppWidgetProvider() {
          * aparelho no centro e a cor conforme a carga. Fundo (pílula) bem translúcido.
          * Desenhado no tamanho natural; o ImageView (fitCenter) ajusta para a área do widget.
          */
-        fun batteryBitmap(context: Context, items: List<BatteryItem>): Bitmap {
+        fun batteryBitmap(
+            context: Context,
+            items: List<BatteryItem>,
+            pill: Int = 0xE60D0F12.toInt(),
+            track: Int = 0x2BFFFFFF,
+        ): Bitmap {
             val d = context.resources.displayMetrics.density
             val unit = 24 * d
             val gauge = unit * 2.0f           // diâmetro do medidor (pequeno, estilo Samsung)
@@ -113,7 +118,7 @@ class LockWidget : AppWidgetProvider() {
             // Pílula de fundo escura (lê em qualquer papel de parede).
             c.drawRoundRect(
                 RectF(0f, 0f, w.toFloat(), h.toFloat()), h * 0.46f, h * 0.46f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE60D0F12.toInt() },
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pill },
             )
 
             val cy = h / 2f
@@ -125,7 +130,7 @@ class LockWidget : AppWidgetProvider() {
 
                 // Medidor em arco aberto embaixo (270°), como o da Samsung.
                 c.drawArc(rect, 135f, 270f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE; strokeWidth = stroke; color = 0x2BFFFFFF; strokeCap = Paint.Cap.ROUND
+                    style = Paint.Style.STROKE; strokeWidth = stroke; color = track; strokeCap = Paint.Cap.ROUND
                 })
                 if (b.level in 0..100) {
                     c.drawArc(rect, 135f, 270f * (b.level / 100f), false, Paint(Paint.ANTI_ALIAS_FLAG).apply {

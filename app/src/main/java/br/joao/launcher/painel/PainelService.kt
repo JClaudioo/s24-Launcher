@@ -102,23 +102,23 @@ class PainelService : Service() {
         val pino = View(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(3f)
-                setColor(if (d) 0x66FFFFFF.toInt() else 0x55000000)
+                cornerRadius = dp(3.5f)
+                setColor(if (d) 0x8CFFFFFF.toInt() else 0x73000000)
             }
         }
-        // caixa maior em volta para pegar o toque/deslize sem a alça ficar grossa
+        // caixa larga em volta para pegar o toque fácil, sem a alça ficar grossa
         val caixa = FrameLayout(this).apply {
             addView(
                 pino,
-                FrameLayout.LayoutParams(dp(4).toInt(), dp(58).toInt()).apply {
+                FrameLayout.LayoutParams(dp(5).toInt(), dp(104).toInt()).apply {
                     gravity = ladoGravity() or Gravity.CENTER_VERTICAL
                 },
             )
         }
 
         val lp = params().apply {
-            width = dp(16).toInt()
-            height = dp(78).toInt()
+            width = dp(28).toInt()
+            height = dp(150).toInt()
             gravity = ladoGravity() or Gravity.CENTER_VERTICAL
         }
 
@@ -129,7 +129,7 @@ class PainelService : Service() {
                 MotionEvent.ACTION_DOWN -> { x0 = e.rawX; moveu = false; true }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - x0
-                    val paraDentro = if (ladoEsquerda()) dx > dp(16) else dx < -dp(16)
+                    val paraDentro = if (ladoEsquerda()) dx > dp(8) else dx < -dp(8)
                     if (paraDentro) { moveu = true; abrirPainel() }
                     true
                 }
@@ -149,14 +149,15 @@ class PainelService : Service() {
         alca?.let { it.visibility = View.GONE }
 
         val d = escuro()
-        val larguraPainel = minOf(dp(300), telaLargura() - dp(44)).toInt()
+        val colunas = PainelPrefs.colunas(this)
+        val larguraPainel = minOf(dp(32) + colunas * dp(88), telaLargura() - dp(44)).toInt()
 
         val coluna = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16).toInt(), dp(16).toInt(), dp(16).toInt(), dp(20).toInt())
         }
 
-        montarConteudo(coluna, d, larguraPainel - dp(32).toInt())
+        montarConteudo(coluna, d, colunas)
 
         val scroll = NestedScrollView(this).apply {
             isVerticalScrollBarEnabled = false
@@ -205,10 +206,11 @@ class PainelService : Service() {
             }.start()
     }
 
-    private fun montarConteudo(col: LinearLayout, d: Boolean, larguraInterna: Int) {
-        // bateria (reaproveita o desenho do widget de bloqueio)
+    private fun montarConteudo(col: LinearLayout, d: Boolean, colunas: Int) {
+        // bateria (reaproveita o desenho do widget, mas na cor do tema: sem pílula escura)
         runCatching {
-            val bmp = LockWidget.batteryBitmap(this, LockWidget.currentItems(this))
+            val trilho = if (d) 0x2BFFFFFF else 0x22000000
+            val bmp = LockWidget.batteryBitmap(this, LockWidget.currentItems(this), 0, trilho)
             col.addView(
                 ImageView(this).apply {
                     setImageBitmap(bmp)
@@ -223,17 +225,11 @@ class PainelService : Service() {
 
         // atalhos das folhas (Casa / Esportes / Finanças) com os nossos ícones
         col.addView(titulo("Atalhos", d))
-        col.addView(
-            linhaDeTiles(
-                larguraInterna,
-                listOf(
-                    Tile("Casa", resDrawable(R.drawable.ic_sc_casa)) { abrirCasa() },
-                    Tile("Esportes", resDrawable(R.drawable.ic_sc_esportes)) { abrirMain(MainActivity.OPEN_ESPORTES) },
-                    Tile("Finanças", resDrawable(R.drawable.ic_sc_financas)) { abrirMain(MainActivity.OPEN_FINANCAS) },
-                ),
-                d,
-            ),
-        )
+        listOf(
+            Tile("Casa", resDrawable(R.drawable.ic_sc_casa)) { abrirCasa() },
+            Tile("Esportes", resDrawable(R.drawable.ic_sc_esportes)) { abrirMain(MainActivity.OPEN_ESPORTES) },
+            Tile("Finanças", resDrawable(R.drawable.ic_sc_financas)) { abrirMain(MainActivity.OPEN_FINANCAS) },
+        ).chunked(colunas).forEach { col.addView(linhaDeTiles(it, colunas, d)) }
 
         // apps escolhidos
         val escolhidos = PainelPrefs.apps(this).ifEmpty { PainelPrefs.padraoApps }
@@ -243,19 +239,19 @@ class PainelService : Service() {
             col.addView(titulo("Apps", d))
             escolhidos.map { pkg ->
                 Tile(nomeApp(pkg), iconeApp(pkg)) { fecharPainel(); Launch.pkg(this, pkg) }
-            }.chunked(3).forEach { col.addView(linhaDeTiles(larguraInterna, it, d)) }
+            }.chunked(colunas).forEach { col.addView(linhaDeTiles(it, colunas, d)) }
         }
 
         // lanterna
         col.addView(espaco(dp(14).toInt()))
-        col.addView(tileLanterna(larguraInterna, d))
+        col.addView(tileLanterna(d))
     }
 
     // ---------- peças de UI ----------
 
     private class Tile(val label: String, val icon: Drawable?, val onClick: () -> Unit)
 
-    private fun linhaDeTiles(larguraInterna: Int, tiles: List<Tile>, d: Boolean): View {
+    private fun linhaDeTiles(tiles: List<Tile>, colunas: Int, d: Boolean): View {
         val linha = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(4).toInt(), 0, dp(4).toInt())
@@ -289,14 +285,14 @@ class PainelService : Service() {
             })
         }
         // completa a linha com células vazias p/ não esticar as existentes
-        repeat(3 - tiles.size) {
+        repeat(colunas - tiles.size) {
             linha.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         }
         return linha
     }
 
     private var tileLanternaView: LinearLayout? = null
-    private fun tileLanterna(larguraInterna: Int, d: Boolean): View {
+    private fun tileLanterna(d: Boolean): View {
         Torch.observar(this)
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -304,7 +300,7 @@ class PainelService : Service() {
             setPadding(dp(14).toInt(), dp(12).toInt(), dp(14).toInt(), dp(12).toInt())
             isClickable = true
         }
-        val icon = ImageView(this).apply { setImageDrawable(resDrawable(R.drawable.ic_app_fg)) }
+        val icon = ImageView(this).apply { setImageDrawable(resDrawable(R.drawable.ic_lanterna)) }
         val txt = TextView(this).apply {
             text = "Lanterna"
             setTextColor(corInk(d))
