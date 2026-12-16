@@ -172,6 +172,13 @@
             android:exported="true"
             android:label="@string/sc_painel" />
 
+        <!-- Ferramentas: nível, bússola e régua -->
+        <activity
+            android:name=".painel.FerramentasActivity"
+            android:exported="false"
+            android:label="Ferramentas"
+            android:screenOrientation="portrait" />
+
         <service
             android:name=".painel.PainelService"
             android:exported="false"

@@ -486,6 +486,41 @@ class PainelService : Service() {
         // lanterna
         col.addView(espaco(dp(14).toInt()))
         col.addView(tileLanterna(d))
+
+        // ferramentas (nível, bússola, régua)
+        col.addView(espaco(dp(8).toInt()))
+        col.addView(tileSimples(d, R.drawable.ic_regua, "Ferramentas") { abrirFerramentas() })
+    }
+
+    private fun tileSimples(d: Boolean, iconRes: Int, label: String, onClick: () -> Unit): View {
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14).toInt(), dp(12).toInt(), dp(14).toInt(), dp(12).toInt())
+            background = fundoToque(d)
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+        tile.addView(
+            ImageView(this).apply { setImageDrawable(resDrawable(iconRes)); setColorFilter(corInk(d)) },
+            LinearLayout.LayoutParams(dp(24).toInt(), dp(24).toInt()),
+        )
+        tile.addView(
+            TextView(this).apply {
+                text = label; setTextColor(corInk(d)); textSize = 14f
+                setPadding(dp(12).toInt(), 0, 0, 0)
+            },
+        )
+        return tile
+    }
+
+    private fun abrirFerramentas() {
+        fecharPainel()
+        runCatching {
+            startActivity(
+                Intent(this, FerramentasActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
     }
 
     private fun linhaMusica(d: Boolean): View? {
