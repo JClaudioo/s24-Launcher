@@ -94,15 +94,17 @@ class LockWidget : AppWidgetProvider() {
             items: List<BatteryItem>,
             pill: Int = 0xE60D0F12.toInt(),
             track: Int = 0x2BFFFFFF,
+            compact: Boolean = false,
         ): Bitmap {
             val d = context.resources.displayMetrics.density
             val unit = 24 * d
             val gauge = unit * 2.0f           // diâmetro do medidor (pequeno, estilo Samsung)
             val stroke = unit * 0.28f         // espessura do arco
-            val slot = gauge * 2.1f           // espaço de cada aparelho (pílula preenche a largura)
+            // compacto: anéis mais juntos e menos margem → ficam maiores em espaço estreito
+            val slot = gauge * (if (compact) 1.3f else 2.1f)
             val iconSize = gauge * 0.46f      // ícone do aparelho no centro
-            val marginX = gauge * 0.9f
-            val marginY = gauge * 0.42f
+            val marginX = gauge * (if (compact) 0.3f else 0.9f)
+            val marginY = gauge * (if (compact) 0.3f else 0.42f)
 
             // Lugares fixos como na Samsung: celular, relógio e fones (cinza quando desconectados).
             val byKind = items.associateBy { it.kind }

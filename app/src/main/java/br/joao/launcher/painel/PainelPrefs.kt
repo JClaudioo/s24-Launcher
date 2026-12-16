@@ -30,10 +30,10 @@ object PainelPrefs {
     /** Lista padrão enquanto ele não escolhe (só entra o que estiver instalado). */
     val padraoApps = listOf(
         "com.whatsapp",
+        "com.anthropic.claude",
         "com.sec.android.app.camera",
         "com.sec.android.app.popupcalculator",
         "com.android.chrome",
-        "com.google.android.apps.messaging",
         "com.spotify.music",
     )
 }

@@ -140,6 +140,13 @@ class PainelService : Service() {
 
         alca = caixa
         runCatching { wm.addView(caixa, lp) }
+        // impede que o gesto de "voltar" da borda roube o toque na alça
+        caixa.post {
+            runCatching {
+                caixa.systemGestureExclusionRects =
+                    listOf(android.graphics.Rect(0, 0, caixa.width, caixa.height))
+            }
+        }
     }
 
     // ---------- painel ----------
@@ -210,15 +217,15 @@ class PainelService : Service() {
         // bateria (reaproveita o desenho do widget, mas na cor do tema: sem pílula escura)
         runCatching {
             val trilho = if (d) 0x2BFFFFFF else 0x22000000
-            val bmp = LockWidget.batteryBitmap(this, LockWidget.currentItems(this), 0, trilho)
+            val bmp = LockWidget.batteryBitmap(this, LockWidget.currentItems(this), 0, trilho, compact = true)
             col.addView(
                 ImageView(this).apply {
                     setImageBitmap(bmp)
                     adjustViewBounds = true
                     scaleType = ImageView.ScaleType.FIT_CENTER
                 },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58).toInt()).apply {
-                    bottomMargin = dp(14).toInt()
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(72).toInt()).apply {
+                    bottomMargin = dp(12).toInt()
                 },
             )
         }
