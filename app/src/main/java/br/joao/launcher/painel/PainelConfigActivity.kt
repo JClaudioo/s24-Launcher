@@ -211,7 +211,7 @@ class PainelConfigActivity : ComponentActivity() {
                         .padding(vertical = 9.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(texto, color = if (sel) Color.White else Sub, fontSize = 13.sp,
+                    Text(texto, color = if (sel) OnAccent else Sub, fontSize = 13.sp,
                         fontWeight = if (sel) FontWeight.Medium else FontWeight.Normal)
                 }
             }
@@ -235,7 +235,7 @@ class PainelConfigActivity : ComponentActivity() {
             Checkbox(
                 checked = marcado,
                 onCheckedChange = { aoTocar() },
-                colors = CheckboxDefaults.colors(checkedColor = Accent, uncheckedColor = Sub),
+                colors = CheckboxDefaults.colors(checkedColor = Accent, checkmarkColor = OnAccent, uncheckedColor = Sub),
             )
         }
     }
@@ -248,12 +248,14 @@ class PainelConfigActivity : ComponentActivity() {
     private fun iconeApp(pkg: String): Drawable? = runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull()
 
     companion object {
-        private val Bg = Color(0xFFEBE6DA)
-        private val Card = Color(0xFFF3EFE6)
-        private val Ink = Color(0xFF22201C)
-        private val Sub = Color(0xFF6B655A)
-        private val Chip = Color(0xFFE7E1D4)
-        private val Accent = Color(0xFFC8372D)
-        private val Verde = Color(0xFF2E7D5B)
+        // Só modo escuro (Teatro), igual o painel.
+        private val Bg = Color(0xFF1E2025)
+        private val Card = Color(0xFF272A30)
+        private val Ink = Color(0xFFF0F1F3)
+        private val Sub = Color(0xFFA6ABB5)
+        private val Chip = Color(0xFF343945)
+        private val Accent = Color(0xFFFFCF4A)
+        private val OnAccent = Color(0xFF1E2025)
+        private val Verde = Color(0xFF5BBE8A)
     }
 }

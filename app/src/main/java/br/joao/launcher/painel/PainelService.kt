@@ -45,7 +45,6 @@ import br.joao.launcher.widget.LockWidget
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import java.util.Calendar
 
 /**
  * Painel lateral próprio (substituto do Edge). Usa overlay comum
@@ -379,6 +378,19 @@ class PainelService : Service() {
             }
         }
 
+        // engrenagem flutua no canto superior (não ocupa linha, não empurra o conteúdo)
+        val raiz = FrameLayout(this).apply {
+            addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(
+                engrenagem(d),
+                FrameLayout.LayoutParams(dp(32).toInt(), dp(32).toInt()).apply {
+                    gravity = Gravity.TOP or (if (ladoEsquerda()) Gravity.START else Gravity.END)
+                    topMargin = dp(10).toInt()
+                    marginStart = dp(12).toInt(); marginEnd = dp(12).toInt()
+                },
+            )
+        }
+
         val lp = params().apply {
             width = larguraPainel
             height = (telaAltura() * 0.86f).toInt()
@@ -386,17 +398,17 @@ class PainelService : Service() {
             flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
         }
 
-        scroll.setOnTouchListener { _, e ->
+        raiz.setOnTouchListener { _, e ->
             if (e.action == MotionEvent.ACTION_OUTSIDE) { fecharPainel(); true } else false
         }
 
-        painel = scroll
-        runCatching { wm.addView(scroll, lp) }
+        painel = raiz
+        runCatching { wm.addView(raiz, lp) }
 
         // desliza pra dentro
-        scroll.post {
-            scroll.translationX = if (ladoEsquerda()) -larguraPainel.toFloat() else larguraPainel.toFloat()
-            scroll.animate().translationX(0f).setDuration(180).start()
+        raiz.post {
+            raiz.translationX = if (ladoEsquerda()) -larguraPainel.toFloat() else larguraPainel.toFloat()
+            raiz.animate().translationX(0f).setDuration(180).start()
         }
     }
 
@@ -412,9 +424,6 @@ class PainelService : Service() {
     }
 
     private fun montarConteudo(col: LinearLayout, d: Boolean, colunas: Int) {
-        // engrenagem (abre a configuração)
-        col.addView(cabecalho(d))
-
         // bateria (reaproveita o desenho do widget, mas na cor do tema: sem pílula escura)
         runCatching {
             val trilho = if (d) 0x2BFFFFFF else 0x22000000
@@ -609,29 +618,18 @@ class PainelService : Service() {
         return tile
     }
 
-    private fun cabecalho(d: Boolean): View {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2).toInt(), 0, dp(2).toInt(), dp(4).toInt())
+    /** Engrenagem pequena, flutua no canto do painel. */
+    private fun engrenagem(d: Boolean): View = ImageView(this).apply {
+        setImageDrawable(resDrawable(R.drawable.ic_config))
+        setColorFilter(corSub(d))
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(10f)
+            setColor(corChip(d))
         }
-        row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)) // empurra a engrenagem pro fim
-        row.addView(
-            ImageView(this).apply {
-                setImageDrawable(resDrawable(R.drawable.ic_config))
-                setColorFilter(corInk(d))
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(12f)
-                    setColor(corChip(d))
-                }
-                setPadding(dp(9).toInt(), dp(9).toInt(), dp(9).toInt(), dp(9).toInt())
-                isClickable = true
-                setOnClickListener { abrirConfig() }
-            },
-            LinearLayout.LayoutParams(dp(42).toInt(), dp(42).toInt()),
-        )
-        return row
+        setPadding(dp(6).toInt(), dp(6).toInt(), dp(6).toInt(), dp(6).toInt())
+        isClickable = true
+        setOnClickListener { abrirConfig() }
     }
 
     private fun titulo(t: String, d: Boolean) = TextView(this).apply {
@@ -701,10 +699,8 @@ class PainelService : Service() {
 
     // ---------- cores (Café de dia / Teatro de noite) ----------
 
-    private fun escuro(): Boolean {
-        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        return h < 6 || h >= 18
-    }
+    // Decidido: só o modo escuro (Teatro), sempre.
+    private fun escuro(): Boolean = true
     private fun corCard(d: Boolean): Int {
         val a = PainelPrefs.alpha(this)
         return (a shl 24) or (if (d) 0x272A30 else 0xF3EFE6)
