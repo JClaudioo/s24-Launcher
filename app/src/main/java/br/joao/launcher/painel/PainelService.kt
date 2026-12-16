@@ -393,7 +393,11 @@ class PainelService : Service() {
         val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         return h < 6 || h >= 18
     }
-    private fun corCard(d: Boolean) = ((PainelPrefs.alpha(this) shl 24) or (if (d) 0x272A30 else 0xF3EFE6))
+    private fun corCard(d: Boolean): Int {
+        // no claro a transparência atrapalha a leitura → deixa bem mais opaco
+        val a = if (d) PainelPrefs.alpha(this) else maxOf(PainelPrefs.alpha(this), 0xF4)
+        return (a shl 24) or (if (d) 0x272A30 else 0xF3EFE6)
+    }
     private fun corInk(d: Boolean) = if (d) 0xFFF0F1F3.toInt() else 0xFF22201C.toInt()
     private fun corSub(d: Boolean) = if (d) 0xFFA6ABB5.toInt() else 0xFF6B655A.toInt()
     private fun corLinha(d: Boolean) = if (d) 0xFF343842.toInt() else 0xFFDED7C8.toInt()
