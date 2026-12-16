@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.BIND_APPWIDGET" />
     <!-- Overlay flutuante do Casa (o usuário autoriza "Sobrepor a outros apps" uma vez) -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Atalho do app Finanças (liberado pela chave deste launcher no Finanças 0.6.0) -->
     <uses-permission android:name="com.joao.financas.permission.ATALHO" />
 
@@ -167,6 +169,24 @@
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
+        </service>
+
+        <!-- Painel lateral próprio (substituto do Edge), overlay sem acessibilidade -->
+        <activity
+            android:name=".painel.PainelActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <service
+            android:name=".painel.PainelService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Painel lateral (alça/overlay) do próprio launcher" />
         </service>
     </application>
 </manifest>

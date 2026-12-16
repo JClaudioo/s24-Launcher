@@ -33,4 +33,15 @@
             android:targetPackage="br.joao.launcher"
             android:targetClass="br.joao.launcher.MainActivity" />
     </shortcut>
+    <shortcut
+        android:shortcutId="painel"
+        android:enabled="true"
+        android:icon="@drawable/ic_app_fg"
+        android:shortcutShortLabel="@string/sc_painel"
+        android:shortcutLongLabel="@string/sc_painel_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="br.joao.launcher"
+            android:targetClass="br.joao.launcher.painel.PainelActivity" />
+    </shortcut>
 </shortcuts>

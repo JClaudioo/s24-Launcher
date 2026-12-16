@@ -13,6 +13,8 @@
     <string name="sc_esportes_long">Jogos e placares</string>
     <string name="sc_financas">Finanças</string>
     <string name="sc_financas_long">Resumo e lançar gasto</string>
+    <string name="sc_painel">Painel lateral</string>
+    <string name="sc_painel_long">Ligar o painel lateral</string>
     <!-- Widget de baterias (tela inicial) -->
     <string name="widget_battery_label">Baterias</string>
     <string name="widget_battery_description">Baterias do celular, relógio e fones (quando conectados)</string>

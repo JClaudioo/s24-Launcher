@@ -1,0 +1,35 @@
+package br.joao.launcher.painel
+
+import android.content.Context
+
+/** Ajustes do painel lateral. Simples por enquanto; a tela de config vem depois. */
+object PainelPrefs {
+    private fun sp(c: Context) = c.getSharedPreferences("painel", Context.MODE_PRIVATE)
+
+    fun ativo(c: Context) = sp(c).getBoolean("ativo", true)
+    fun setAtivo(c: Context, v: Boolean) = sp(c).edit().putBoolean("ativo", v).apply()
+
+    /** "end" (direita) por padrão; "start" seria a esquerda. */
+    fun lado(c: Context): String = sp(c).getString("lado", "end") ?: "end"
+    fun setLado(c: Context, v: String) = sp(c).edit().putString("lado", v).apply()
+
+    /** Transparência do painel: 0..255 (quanto maior, mais opaco). */
+    fun alpha(c: Context): Int = sp(c).getInt("alpha", 0xE6)
+    fun setAlpha(c: Context, v: Int) = sp(c).edit().putInt("alpha", v.coerceIn(0xB0, 0xFF)).apply()
+
+    /** Apps escolhidos (pacotes, em ordem). Vazio = usa a lista padrão. */
+    fun apps(c: Context): List<String> =
+        sp(c).getString("apps", "")!!.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+    fun setApps(c: Context, pkgs: List<String>) =
+        sp(c).edit().putString("apps", pkgs.joinToString("\n")).apply()
+
+    /** Lista padrão enquanto ele não escolhe (só entra o que estiver instalado). */
+    val padraoApps = listOf(
+        "com.whatsapp",
+        "com.sec.android.app.camera",
+        "com.sec.android.app.popupcalculator",
+        "com.android.chrome",
+        "com.google.android.apps.messaging",
+        "com.spotify.music",
+    )
+}

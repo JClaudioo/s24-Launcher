@@ -1,0 +1,432 @@
+package br.joao.launcher.painel
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.Color
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.IBinder
+import android.provider.Settings
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.widget.NestedScrollView
+import br.joao.launcher.MainActivity
+import br.joao.launcher.R
+import br.joao.launcher.data.Launch
+import br.joao.launcher.overlay.CasaOverlayActivity
+import br.joao.launcher.widget.LockWidget
+import java.util.Calendar
+
+/**
+ * Painel lateral próprio (substituto do Edge). Usa overlay comum
+ * (SYSTEM_ALERT_WINDOW), sem serviço de acessibilidade — então não mexe
+ * com os apps de banco. Uma alça discreta na borda abre o painel deslizante.
+ */
+class PainelService : Service() {
+
+    private lateinit var wm: WindowManager
+    private var alca: View? = null
+    private var painel: View? = null
+
+    override fun onBind(i: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_DESLIGAR) {
+            PainelPrefs.setAtivo(this, false)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        wm = getSystemService(WindowManager::class.java)
+        subirEmPrimeiroPlano()
+        if (alca == null && Settings.canDrawOverlays(this)) mostrarAlca()
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        runCatching { alca?.let { wm.removeView(it) } }
+        runCatching { painel?.let { wm.removeView(it) } }
+        alca = null; painel = null
+        super.onDestroy()
+    }
+
+    // ---------- primeiro plano (obrigatório p/ overlay sobreviver) ----------
+
+    private fun subirEmPrimeiroPlano() {
+        val canal = "painel"
+        val nm = getSystemService(NotificationManager::class.java)
+        if (nm.getNotificationChannel(canal) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(canal, "Painel lateral", NotificationManager.IMPORTANCE_MIN).apply {
+                    setShowBadge(false)
+                },
+            )
+        }
+        val desligar = PendingIntent.getService(
+            this, 1,
+            Intent(this, PainelService::class.java).setAction(ACTION_DESLIGAR),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n: Notification = Notification.Builder(this, canal)
+            .setSmallIcon(R.drawable.ic_app_fg)
+            .setContentTitle("Painel lateral ativo")
+            .setContentText("Deslize a alça na borda para abrir")
+            .setOngoing(true)
+            .addAction(Notification.Action.Builder(null, "Desligar", desligar).build())
+            .build()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(42, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(42, n)
+        }
+    }
+
+    // ---------- alça discreta (C) ----------
+
+    private fun mostrarAlca() {
+        val d = escuro()
+        val pino = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(3f)
+                setColor(if (d) 0x66FFFFFF.toInt() else 0x55000000)
+            }
+        }
+        // caixa maior em volta para pegar o toque/deslize sem a alça ficar grossa
+        val caixa = FrameLayout(this).apply {
+            addView(
+                pino,
+                FrameLayout.LayoutParams(dp(4).toInt(), dp(58).toInt()).apply {
+                    gravity = ladoGravity() or Gravity.CENTER_VERTICAL
+                },
+            )
+        }
+
+        val lp = params().apply {
+            width = dp(16).toInt()
+            height = dp(78).toInt()
+            gravity = ladoGravity() or Gravity.CENTER_VERTICAL
+        }
+
+        var x0 = 0f
+        var moveu = false
+        caixa.setOnTouchListener { _, e ->
+            when (e.action) {
+                MotionEvent.ACTION_DOWN -> { x0 = e.rawX; moveu = false; true }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - x0
+                    val paraDentro = if (ladoEsquerda()) dx > dp(16) else dx < -dp(16)
+                    if (paraDentro) { moveu = true; abrirPainel() }
+                    true
+                }
+                MotionEvent.ACTION_UP -> { if (!moveu) abrirPainel(); true }
+                else -> false
+            }
+        }
+
+        alca = caixa
+        runCatching { wm.addView(caixa, lp) }
+    }
+
+    // ---------- painel ----------
+
+    private fun abrirPainel() {
+        if (painel != null) return
+        alca?.let { it.visibility = View.GONE }
+
+        val d = escuro()
+        val larguraPainel = minOf(dp(300), telaLargura() - dp(44)).toInt()
+
+        val coluna = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16).toInt(), dp(16).toInt(), dp(16).toInt(), dp(20).toInt())
+        }
+
+        montarConteudo(coluna, d, larguraPainel - dp(32).toInt())
+
+        val scroll = NestedScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            addView(coluna)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                val c = if (ladoEsquerda())
+                    floatArrayOf(0f, 0f, dp(24f), dp(24f), dp(24f), dp(24f), 0f, 0f)
+                else
+                    floatArrayOf(dp(24f), dp(24f), 0f, 0f, 0f, 0f, dp(24f), dp(24f))
+                cornerRadii = c
+                setColor(corCard(d))
+                setStroke(dp(1).toInt(), corLinha(d))
+            }
+        }
+
+        val lp = params().apply {
+            width = larguraPainel
+            height = (telaAltura() * 0.86f).toInt()
+            gravity = ladoGravity() or Gravity.CENTER_VERTICAL
+            flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+        }
+
+        scroll.setOnTouchListener { _, e ->
+            if (e.action == MotionEvent.ACTION_OUTSIDE) { fecharPainel(); true } else false
+        }
+
+        painel = scroll
+        runCatching { wm.addView(scroll, lp) }
+
+        // desliza pra dentro
+        scroll.post {
+            scroll.translationX = if (ladoEsquerda()) -larguraPainel.toFloat() else larguraPainel.toFloat()
+            scroll.animate().translationX(0f).setDuration(180).start()
+        }
+    }
+
+    private fun fecharPainel() {
+        val p = painel ?: return
+        painel = null
+        p.animate().translationX(if (ladoEsquerda()) -p.width.toFloat() else p.width.toFloat())
+            .setDuration(140)
+            .withEndAction {
+                runCatching { wm.removeView(p) }
+                alca?.visibility = View.VISIBLE
+            }.start()
+    }
+
+    private fun montarConteudo(col: LinearLayout, d: Boolean, larguraInterna: Int) {
+        // bateria (reaproveita o desenho do widget de bloqueio)
+        runCatching {
+            val bmp = LockWidget.batteryBitmap(this, LockWidget.currentItems(this))
+            col.addView(
+                ImageView(this).apply {
+                    setImageBitmap(bmp)
+                    adjustViewBounds = true
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58).toInt()).apply {
+                    bottomMargin = dp(14).toInt()
+                },
+            )
+        }
+
+        // atalhos das folhas (Casa / Esportes / Finanças) com os nossos ícones
+        col.addView(titulo("Atalhos", d))
+        col.addView(
+            linhaDeTiles(
+                larguraInterna,
+                listOf(
+                    Tile("Casa", resDrawable(R.drawable.ic_sc_casa)) { abrirCasa() },
+                    Tile("Esportes", resDrawable(R.drawable.ic_sc_esportes)) { abrirMain(MainActivity.OPEN_ESPORTES) },
+                    Tile("Finanças", resDrawable(R.drawable.ic_sc_financas)) { abrirMain(MainActivity.OPEN_FINANCAS) },
+                ),
+                d,
+            ),
+        )
+
+        // apps escolhidos
+        val escolhidos = PainelPrefs.apps(this).ifEmpty { PainelPrefs.padraoApps }
+            .filter { Launch.isInstalled(this, it) }
+        if (escolhidos.isNotEmpty()) {
+            col.addView(espaco(dp(14).toInt()))
+            col.addView(titulo("Apps", d))
+            escolhidos.map { pkg ->
+                Tile(nomeApp(pkg), iconeApp(pkg)) { fecharPainel(); Launch.pkg(this, pkg) }
+            }.chunked(3).forEach { col.addView(linhaDeTiles(larguraInterna, it, d)) }
+        }
+
+        // lanterna
+        col.addView(espaco(dp(14).toInt()))
+        col.addView(tileLanterna(larguraInterna, d))
+    }
+
+    // ---------- peças de UI ----------
+
+    private class Tile(val label: String, val icon: Drawable?, val onClick: () -> Unit)
+
+    private fun linhaDeTiles(larguraInterna: Int, tiles: List<Tile>, d: Boolean): View {
+        val linha = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(4).toInt(), 0, dp(4).toInt())
+        }
+        tiles.forEach { t ->
+            val cel = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(4).toInt(), dp(8).toInt(), dp(4).toInt(), dp(8).toInt())
+                background = fundoToque(d)
+                isClickable = true
+                setOnClickListener { t.onClick() }
+                addView(
+                    ImageView(this@PainelService).apply { setImageDrawable(t.icon) },
+                    LinearLayout.LayoutParams(dp(44).toInt(), dp(44).toInt()),
+                )
+                addView(
+                    TextView(this@PainelService).apply {
+                        text = t.label
+                        setTextColor(corSub(d))
+                        textSize = 10.5f
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        gravity = Gravity.CENTER
+                        setPadding(0, dp(4).toInt(), 0, 0)
+                    },
+                )
+            }
+            linha.addView(cel, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(3).toInt(); marginEnd = dp(3).toInt()
+            })
+        }
+        // completa a linha com células vazias p/ não esticar as existentes
+        repeat(3 - tiles.size) {
+            linha.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        }
+        return linha
+    }
+
+    private var tileLanternaView: LinearLayout? = null
+    private fun tileLanterna(larguraInterna: Int, d: Boolean): View {
+        Torch.observar(this)
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14).toInt(), dp(12).toInt(), dp(14).toInt(), dp(12).toInt())
+            isClickable = true
+        }
+        val icon = ImageView(this).apply { setImageDrawable(resDrawable(R.drawable.ic_app_fg)) }
+        val txt = TextView(this).apply {
+            text = "Lanterna"
+            setTextColor(corInk(d))
+            textSize = 14f
+            setPadding(dp(12).toInt(), 0, 0, 0)
+        }
+        fun pintar() {
+            val on = Torch.ligada
+            tile.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(16f)
+                setColor(if (on) corAccent(d) else corChip(d))
+            }
+            icon.setColorFilter(if (on) (if (d) Color.BLACK else Color.WHITE) else corInk(d))
+            txt.setTextColor(if (on) (if (d) Color.BLACK else Color.WHITE) else corInk(d))
+        }
+        tile.addView(icon, LinearLayout.LayoutParams(dp(24).toInt(), dp(24).toInt()))
+        tile.addView(txt)
+        tile.setOnClickListener { Torch.alternar(this); pintar() }
+        pintar()
+        tileLanternaView = tile
+        return tile
+    }
+
+    private fun titulo(t: String, d: Boolean) = TextView(this).apply {
+        text = t.uppercase()
+        setTextColor(corSub(d))
+        textSize = 9.5f
+        letterSpacing = 0.08f
+        setPadding(dp(4).toInt(), 0, 0, dp(6).toInt())
+    }
+
+    private fun espaco(h: Int) = View(this).apply {
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h)
+    }
+
+    private fun fundoToque(d: Boolean) = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = dp(16f)
+        setColor(corChip(d))
+    }
+
+    // ---------- ações ----------
+
+    private fun abrirCasa() {
+        fecharPainel()
+        runCatching {
+            startActivity(
+                Intent(this, CasaOverlayActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+
+    private fun abrirMain(acao: String) {
+        fecharPainel()
+        runCatching {
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .setAction(acao)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+
+    // ---------- apps ----------
+
+    private fun nomeApp(pkg: String): String = runCatching {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    }.getOrDefault(pkg.substringAfterLast('.'))
+
+    private fun iconeApp(pkg: String): Drawable? = runCatching {
+        packageManager.getApplicationIcon(pkg)
+    }.getOrNull()
+
+    private fun resDrawable(id: Int): Drawable? = runCatching {
+        androidx.core.content.ContextCompat.getDrawable(this, id)
+    }.getOrNull()
+
+    // ---------- cores (Café de dia / Teatro de noite) ----------
+
+    private fun escuro(): Boolean {
+        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        return h < 6 || h >= 18
+    }
+    private fun corCard(d: Boolean) = ((PainelPrefs.alpha(this) shl 24) or (if (d) 0x272A30 else 0xF3EFE6))
+    private fun corInk(d: Boolean) = if (d) 0xFFF0F1F3.toInt() else 0xFF22201C.toInt()
+    private fun corSub(d: Boolean) = if (d) 0xFFA6ABB5.toInt() else 0xFF6B655A.toInt()
+    private fun corLinha(d: Boolean) = if (d) 0xFF343842.toInt() else 0xFFDED7C8.toInt()
+    private fun corChip(d: Boolean) = if (d) 0xFF343945.toInt() else 0xFFE7E1D4.toInt()
+    private fun corAccent(d: Boolean) = if (d) 0xFFFFCF4A.toInt() else 0xFFC8372D.toInt()
+
+    // ---------- janela / medidas ----------
+
+    private fun params() = WindowManager.LayoutParams(
+        WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+        android.graphics.PixelFormat.TRANSLUCENT,
+    )
+
+    private fun ladoEsquerda() = PainelPrefs.lado(this) == "start"
+    private fun ladoGravity() = if (ladoEsquerda()) Gravity.START else Gravity.END
+
+    private fun telaLargura(): Float = resources.displayMetrics.widthPixels.toFloat()
+    private fun telaAltura(): Float = resources.displayMetrics.heightPixels.toFloat()
+
+    private fun dp(v: Float) =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics)
+    private fun dp(v: Int) = dp(v.toFloat())
+
+    companion object {
+        const val ACTION_DESLIGAR = "br.joao.launcher.PAINEL_DESLIGAR"
+
+        /** Liga o painel se estiver habilitado e com permissão de overlay. */
+        fun garantir(ctx: Context) {
+            if (!PainelPrefs.ativo(ctx)) return
+            if (!Settings.canDrawOverlays(ctx)) return
+            ctx.startForegroundService(Intent(ctx, PainelService::class.java))
+        }
+    }
+}

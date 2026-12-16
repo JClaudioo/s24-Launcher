@@ -135,6 +135,9 @@ class MainActivity : ComponentActivity() {
             .filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) startPermissions.launch(missing.toTypedArray())
 
+        // Painel lateral: religa sozinho quando o launcher abre (se já estiver ligado)
+        br.joao.launcher.painel.PainelService.garantir(this)
+
         // Jogos: cada carga de hoje marca (ou atualiza) os avisos do jogo do São Paulo
         SpAlerts.ensureChannel(this)
         SpAlerts.scheduleDaily(this)
