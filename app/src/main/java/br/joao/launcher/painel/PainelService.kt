@@ -36,8 +36,10 @@ import br.joao.launcher.LauncherApp
 import br.joao.launcher.MainActivity
 import br.joao.launcher.R
 import br.joao.launcher.data.BatteryItem
+import br.joao.launcher.data.CasaClient
 import br.joao.launcher.data.DeviceKind
 import br.joao.launcher.data.Launch
+import br.joao.launcher.data.TvHub
 import br.joao.launcher.media.MediaMonitor
 import br.joao.launcher.media.NowPlaying
 import br.joao.launcher.overlay.CasaOverlayActivity
@@ -63,6 +65,8 @@ class PainelService : Service() {
     private var media: MediaMonitor? = null
     private var mediaIniciado = false
     private var receiversOk = false
+    private var casa: CasaClient? = null
+    private var tv: TvHub? = null
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -250,6 +254,7 @@ class PainelService : Service() {
         runCatching { escopo.cancel() }
         runCatching { if (receiversOk) unregisterReceiver(receptor) }
         runCatching { media?.stop() }
+        runCatching { casa?.stop(); tv?.stop() }
         runCatching { alca?.let { wm.removeView(it) } }
         runCatching { painel?.let { wm.removeView(it) } }
         runCatching { pilula?.let { wm.removeView(it) } }
@@ -350,6 +355,12 @@ class PainelService : Service() {
     private fun abrirPainel() {
         if (painel != null) return
         garantirMedia()
+        // Casa/TV só enquanto o painel está aberto (sem polling de fundo)
+        runCatching {
+            if (casa == null) casa = CasaClient(this)
+            if (tv == null) tv = TvHub(this)
+            casa?.start(); tv?.ensure()
+        }
         alca?.let { it.visibility = View.GONE }
 
         val d = escuro()
@@ -413,6 +424,7 @@ class PainelService : Service() {
     }
 
     private fun fecharPainel() {
+        runCatching { casa?.stop(); tv?.stop() }
         val p = painel ?: return
         painel = null
         p.animate().translationX(if (ladoEsquerda()) -p.width.toFloat() else p.width.toFloat())
@@ -447,6 +459,11 @@ class PainelService : Service() {
             Tile("Esportes", resDrawable(R.drawable.ic_sc_esportes)) { abrirMain(MainActivity.OPEN_ESPORTES) },
             Tile("Finanças", resDrawable(R.drawable.ic_sc_financas)) { abrirMain(MainActivity.OPEN_FINANCAS) },
         ).chunked(colunas).forEach { col.addView(linhaDeTiles(it, colunas, d)) }
+
+        // casa rápida (ar / TV direto, sem abrir a folha)
+        col.addView(espaco(dp(14).toInt()))
+        col.addView(titulo("Casa rápida", d))
+        col.addView(linhaCasaRapida(d))
 
         // apps escolhidos
         val escolhidos = PainelPrefs.apps(this).ifEmpty { PainelPrefs.padraoApps }
@@ -648,6 +665,44 @@ class PainelService : Service() {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = dp(16f)
         setColor(corChip(d))
+    }
+
+    /** Controles diretos do ar e da TV (sem abrir a folha da Casa). */
+    private fun linhaCasaRapida(d: Boolean): View {
+        fun pill(texto: String, onClick: () -> Unit) = TextView(this).apply {
+            text = texto
+            setTextColor(corInk(d)); textSize = 13f; gravity = Gravity.CENTER; maxLines = 1
+            setPadding(0, dp(11).toInt(), 0, dp(11).toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE; cornerRadius = dp(12f); setColor(corChip(d))
+            }
+            isClickable = true
+            setOnClickListener { runCatching { onClick() } }
+        }
+        fun linha(vararg pills: View) = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(3).toInt(), 0, dp(3).toInt())
+            pills.forEach {
+                addView(it, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = dp(3).toInt(); marginEnd = dp(3).toInt()
+                })
+            }
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(
+                linha(
+                    pill("Ar") { casa?.send("/ac?power=toggle") },
+                    pill("TV") { tv?.lgPower() },
+                ),
+            )
+            addView(
+                linha(
+                    pill("Vol −") { tv?.lg?.volumeDown() },
+                    pill("Vol +") { tv?.lg?.volumeUp() },
+                ),
+            )
+        }
     }
 
     // ---------- ações ----------
