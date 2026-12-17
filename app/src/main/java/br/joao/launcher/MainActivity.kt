@@ -89,6 +89,8 @@ class MainActivity : ComponentActivity() {
     /** Voltou de tela apagada/outro app: vai direto para a tela inicial, sem animação. */
     private var snapHome = false
     private var casaOpen by mutableStateOf(false)
+    /** Página inicial do Casa quando aberto por atalho: hub / ar / tv / alarmes. */
+    private var casaInicio by mutableStateOf("hub")
     /** Aberto por atalho do Edge: mostra só a tela pedida e fecha ao sair (não mostra a home do launcher). */
     private var shortcutMode by mutableStateOf(false)
     private var jogosOpen by mutableStateOf(false)
@@ -241,7 +243,7 @@ class MainActivity : ComponentActivity() {
                     enter = slideInVertically(tween(260)) { it / 3 } + fadeIn(tween(200)),
                     exit = slideOutVertically(tween(220)) { it / 3 } + fadeOut(tween(180)),
                 ) {
-                    CasaSheet(casaState, playing, casaActions(), tvState, tvActions())
+                    CasaSheet(casaState, playing, casaActions(), tvState, tvActions(), casaInicio)
                 }
                 // Tela Jogos: abre pelo card da tela inicial ou pela notificação do São Paulo
                 AnimatedVisibility(
@@ -488,6 +490,7 @@ class MainActivity : ComponentActivity() {
             }
         },
         openCasa = {
+            casaInicio = "hub"
             casaOpen = true
             tv.ensure()
             lifecycleScope.launch { casa.refresh(ac = true) }
@@ -731,7 +734,7 @@ class MainActivity : ComponentActivity() {
 
     private fun applyShortcutIntent(intent: Intent?) {
         when (resolvedAction(intent)) {
-            OPEN_CASA -> { casaOpen = true; shortcutMode = true }
+            OPEN_CASA -> { casaInicio = intent?.getStringExtra(EXTRA_CASA_PAGE) ?: "hub"; casaOpen = true; shortcutMode = true }
             OPEN_ESPORTES -> { jogosOpen = true; shortcutMode = true }
             OPEN_FINANCAS -> { finLancar = false; finOpen = true; shortcutMode = true }
             else -> shortcutMode = false
@@ -740,6 +743,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val OPEN_CASA = "br.joao.launcher.OPEN_CASA"
+        const val EXTRA_CASA_PAGE = "br.joao.launcher.CASA_PAGE"
         const val OPEN_ESPORTES = "br.joao.launcher.OPEN_ESPORTES"
         const val OPEN_FINANCAS = "br.joao.launcher.OPEN_FINANCAS"
     }

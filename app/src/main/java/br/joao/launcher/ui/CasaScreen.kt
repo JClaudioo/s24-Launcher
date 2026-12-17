@@ -176,8 +176,17 @@ private enum class CasaPage { HUB, AR, ALARMES, TV }
  * tocar no bloco abre a tela daquele aparelho, e a seta (ou o voltar) retorna ao painel.
  */
 @Composable
-fun CasaSheet(casa: CasaState?, phone: NowPlaying?, actions: CasaActions, tv: TvState, tvActions: TvActions) {
-    var page by remember { mutableStateOf(CasaPage.HUB) }
+fun CasaSheet(casa: CasaState?, phone: NowPlaying?, actions: CasaActions, tv: TvState, tvActions: TvActions, inicio: String = "hub") {
+    var page by remember(inicio) {
+        mutableStateOf(
+            when (inicio) {
+                "ar" -> CasaPage.AR
+                "tv" -> CasaPage.TV
+                "alarmes" -> CasaPage.ALARMES
+                else -> CasaPage.HUB
+            },
+        )
+    }
     BackHandler(enabled = page != CasaPage.HUB) { page = CasaPage.HUB }
     val back = { page = CasaPage.HUB }
 

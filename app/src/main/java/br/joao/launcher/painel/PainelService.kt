@@ -41,7 +41,6 @@ import br.joao.launcher.data.DeviceKind
 import br.joao.launcher.data.Launch
 import br.joao.launcher.media.MediaMonitor
 import br.joao.launcher.media.NowPlaying
-import br.joao.launcher.overlay.CasaOverlayActivity
 import br.joao.launcher.widget.LockWidget
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -372,7 +371,7 @@ class PainelService : Service() {
             setPadding(dp(16).toInt(), dp(16).toInt(), dp(16).toInt(), dp(20).toInt())
         }
 
-        montarConteudo(coluna, d, colunas)
+        montarConteudo(coluna, d, colunas, larguraPainel)
 
         val scroll = NestedScrollView(this).apply {
             isVerticalScrollBarEnabled = false
@@ -421,7 +420,11 @@ class PainelService : Service() {
             }.start()
     }
 
-    private fun montarConteudo(col: LinearLayout, d: Boolean, colunas: Int) {
+    private fun montarConteudo(col: LinearLayout, d: Boolean, colunas: Int, larguraPainel: Int) {
+        val gap = dp(8).toInt()
+        val innerW = larguraPainel - dp(16).toInt() * 2
+        val cell = ((innerW - (colunas - 1) * gap) / colunas).coerceAtLeast(dp(60).toInt())
+
         // bateria (reaproveita o desenho do widget, mas na cor do tema: sem pílula escura)
         runCatching {
             val trilho = if (d) 0x2BFFFFFF else 0x22000000
@@ -433,52 +436,128 @@ class PainelService : Service() {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                 },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(72).toInt()).apply {
-                    bottomMargin = dp(12).toInt()
+                    bottomMargin = dp(10).toInt()
                 },
             )
         }
 
-        // atalhos das folhas (Casa / Esportes / Finanças) com os nossos ícones
+        // CASA — Ar e TV, cada um abre sua tela
+        col.addView(titulo("Casa", d))
+        col.addView(grade(listOf(
+            quadrado(R.drawable.ic_ar, 0xFF8FD9F2.toInt(), cell) { abrirCasaPagina("ar") },
+            quadrado(R.drawable.ic_tv, 0xFF7FB8E6.toInt(), cell) { abrirCasaPagina("tv") },
+        ), colunas, cell))
+
+        // SISTEMA — despertador, lanterna, ferramentas
+        col.addView(espaco(dp(12).toInt()))
+        col.addView(titulo("Sistema", d))
+        col.addView(grade(listOf(
+            quadrado(R.drawable.ic_alarme, 0xFFFFCF4A.toInt(), cell) { abrirCasaPagina("alarmes") },
+            quadradoLanterna(cell),
+            quadrado(R.drawable.ic_regua, 0xFF5BBE8A.toInt(), cell) { abrirFerramentas() },
+        ), colunas, cell))
+
+        // ATALHOS — esportes e finanças
+        col.addView(espaco(dp(12).toInt()))
         col.addView(titulo("Atalhos", d))
-        listOf(
-            Tile("Casa", resDrawable(R.drawable.ic_sc_casa)) { abrirCasa() },
-            Tile("Esportes", resDrawable(R.drawable.ic_sc_esportes)) { abrirMain(MainActivity.OPEN_ESPORTES) },
-            Tile("Finanças", resDrawable(R.drawable.ic_sc_financas)) { abrirMain(MainActivity.OPEN_FINANCAS) },
-        ).chunked(colunas).forEach { col.addView(linhaDeTiles(it, colunas, d)) }
+        col.addView(grade(listOf(
+            quadrado(R.drawable.ic_bola, 0xFF6CA8F0.toInt(), cell) { abrirMain(MainActivity.OPEN_ESPORTES) },
+            quadrado(R.drawable.ic_cifrao, 0xFF5BBE8A.toInt(), cell) { abrirMain(MainActivity.OPEN_FINANCAS) },
+        ), colunas, cell))
 
-        // ar + TV: um ícone que abre a página completa da Casa (reaproveita o artefato)
-        col.addView(espaco(dp(10).toInt()))
-        col.addView(tileSimples(d, R.drawable.ic_ar_tv, "Ar e TV") { abrirCasa() })
-
-        // apps escolhidos
+        // APPS escolhidos (ícone real)
         val escolhidos = PainelPrefs.apps(this).ifEmpty { PainelPrefs.padraoApps }
             .filter { Launch.isInstalled(this, it) }
         if (escolhidos.isNotEmpty()) {
-            col.addView(espaco(dp(14).toInt()))
+            col.addView(espaco(dp(12).toInt()))
             col.addView(titulo("Apps", d))
-            escolhidos.map { pkg ->
-                Tile(nomeApp(pkg), iconeApp(pkg)) { fecharPainel(); Launch.pkg(this, pkg) }
-            }.chunked(colunas).forEach { col.addView(linhaDeTiles(it, colunas, d)) }
+            col.addView(grade(escolhidos.map { quadradoApp(it, cell) }, colunas, cell))
         }
 
         // tocando agora (mini player)
         linhaMusica(d)?.let {
-            col.addView(espaco(dp(14).toInt()))
+            col.addView(espaco(dp(12).toInt()))
             col.addView(titulo("Tocando agora", d))
             col.addView(it)
         }
 
-        // lanterna
-        col.addView(espaco(dp(14).toInt()))
-        col.addView(tileLanterna(d))
-
-        // ferramentas (nível, bússola, régua)
-        col.addView(espaco(dp(8).toInt()))
-        col.addView(tileSimples(d, R.drawable.ic_regua, "Ferramentas") { abrirFerramentas() })
-
         // configurações (no final)
-        col.addView(espaco(dp(8).toInt()))
+        col.addView(espaco(dp(10).toInt()))
         col.addView(tileSimples(d, R.drawable.ic_config, "Configurações") { abrirConfig() })
+    }
+
+    // ---------- tiles quadrados ----------
+
+    private fun fundoQuadrado(cor: Int) = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE; cornerRadius = dp(16f); setColor(cor)
+    }
+
+    private fun grade(tiles: List<View>, colunas: Int, cell: Int): View {
+        val gap = dp(8).toInt()
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            tiles.chunked(colunas).forEach { linha ->
+                addView(
+                    LinearLayout(this@PainelService).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        setPadding(0, gap / 2, 0, gap / 2)
+                        linha.forEachIndexed { i, t ->
+                            addView(t, LinearLayout.LayoutParams(cell, cell).apply { if (i > 0) marginStart = gap })
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    private fun quadrado(iconRes: Int, tint: Int, cell: Int, onClick: () -> Unit): View {
+        val lado = (cell * 0.42f).toInt()
+        return FrameLayout(this).apply {
+            background = fundoQuadrado(0xFF21252C.toInt())
+            isClickable = true
+            setOnClickListener { onClick() }
+            addView(
+                ImageView(this@PainelService).apply {
+                    setImageDrawable(resDrawable(iconRes)); setColorFilter(tint)
+                },
+                FrameLayout.LayoutParams(lado, lado, Gravity.CENTER),
+            )
+        }
+    }
+
+    private fun quadradoApp(pkg: String, cell: Int): View {
+        val lado = (cell * 0.56f).toInt()
+        return FrameLayout(this).apply {
+            background = fundoQuadrado(0xFF21252C.toInt())
+            isClickable = true
+            setOnClickListener { fecharPainel(); Launch.pkg(this@PainelService, pkg) }
+            addView(
+                ImageView(this@PainelService).apply { setImageDrawable(iconeApp(pkg)) },
+                FrameLayout.LayoutParams(lado, lado, Gravity.CENTER),
+            )
+        }
+    }
+
+    private fun quadradoLanterna(cell: Int): View {
+        Torch.observar(this)
+        val lado = (cell * 0.42f).toInt()
+        val img = ImageView(this).apply { setImageDrawable(resDrawable(R.drawable.ic_lanterna)) }
+        val tile = FrameLayout(this).apply {
+            isClickable = true
+            addView(img, FrameLayout.LayoutParams(lado, lado, Gravity.CENTER))
+        }
+        fun pintar() {
+            val on = Torch.ligada
+            tile.background = fundoQuadrado(if (on) 0xFF4A4320.toInt() else 0xFF21252C.toInt())
+            img.setColorFilter(if (on) 0xFFFFCF4A.toInt() else 0xFFE6E8EC.toInt())
+        }
+        tile.setOnClickListener {
+            val on = Torch.alternar(this)
+            pintar()
+            mostrarPilula(R.drawable.ic_lanterna, "Lanterna", if (on) "ligada" else "desligada")
+        }
+        pintar()
+        return tile
     }
 
     private fun tileSimples(d: Boolean, iconRes: Int, label: String, onClick: () -> Unit): View {
@@ -579,85 +658,6 @@ class PainelService : Service() {
 
     // ---------- peças de UI ----------
 
-    private class Tile(val label: String, val icon: Drawable?, val onClick: () -> Unit)
-
-    private fun linhaDeTiles(tiles: List<Tile>, colunas: Int, d: Boolean): View {
-        val linha = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(4).toInt(), 0, dp(4).toInt())
-        }
-        tiles.forEach { t ->
-            val cel = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(dp(4).toInt(), dp(8).toInt(), dp(4).toInt(), dp(8).toInt())
-                background = fundoToque(d)
-                isClickable = true
-                setOnClickListener { t.onClick() }
-                addView(
-                    ImageView(this@PainelService).apply { setImageDrawable(t.icon) },
-                    LinearLayout.LayoutParams(dp(44).toInt(), dp(44).toInt()),
-                )
-                addView(
-                    TextView(this@PainelService).apply {
-                        text = t.label
-                        setTextColor(corSub(d))
-                        textSize = 10.5f
-                        maxLines = 1
-                        ellipsize = android.text.TextUtils.TruncateAt.END
-                        gravity = Gravity.CENTER
-                        setPadding(0, dp(4).toInt(), 0, 0)
-                    },
-                )
-            }
-            linha.addView(cel, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginStart = dp(3).toInt(); marginEnd = dp(3).toInt()
-            })
-        }
-        // completa a linha com células vazias p/ não esticar as existentes
-        repeat(colunas - tiles.size) {
-            linha.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        }
-        return linha
-    }
-
-    private var tileLanternaView: LinearLayout? = null
-    private fun tileLanterna(d: Boolean): View {
-        Torch.observar(this)
-        val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14).toInt(), dp(12).toInt(), dp(14).toInt(), dp(12).toInt())
-            isClickable = true
-        }
-        val icon = ImageView(this).apply { setImageDrawable(resDrawable(R.drawable.ic_lanterna)) }
-        val txt = TextView(this).apply {
-            text = "Lanterna"
-            setTextColor(corInk(d))
-            textSize = 14f
-            setPadding(dp(12).toInt(), 0, 0, 0)
-        }
-        fun pintar() {
-            val on = Torch.ligada
-            tile.background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(16f)
-                setColor(if (on) corAccent(d) else corChip(d))
-            }
-            icon.setColorFilter(if (on) (if (d) Color.BLACK else Color.WHITE) else corInk(d))
-            txt.setTextColor(if (on) (if (d) Color.BLACK else Color.WHITE) else corInk(d))
-        }
-        tile.addView(icon, LinearLayout.LayoutParams(dp(24).toInt(), dp(24).toInt()))
-        tile.addView(txt)
-        tile.setOnClickListener {
-            val on = Torch.alternar(this)
-            pintar()
-            mostrarPilula(R.drawable.ic_lanterna, "Lanterna", if (on) "ligada" else "desligada")
-        }
-        pintar()
-        tileLanternaView = tile
-        return tile
-    }
 
 
     private fun titulo(t: String, d: Boolean) = TextView(this).apply {
@@ -691,11 +691,13 @@ class PainelService : Service() {
         }
     }
 
-    private fun abrirCasa() {
+    private fun abrirCasaPagina(pagina: String) {
         fecharPainel()
         runCatching {
             startActivity(
-                Intent(this, CasaOverlayActivity::class.java)
+                Intent(this, MainActivity::class.java)
+                    .setAction(MainActivity.OPEN_CASA)
+                    .putExtra(MainActivity.EXTRA_CASA_PAGE, pagina)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }
