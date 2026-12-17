@@ -14,6 +14,7 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Atalho do app Finanças (liberado pela chave deste launcher no Finanças 0.6.0) -->
     <uses-permission android:name="com.joao.financas.permission.ATALHO" />
 
@@ -178,6 +179,15 @@
             android:exported="false"
             android:label="Ferramentas"
             android:screenOrientation="portrait" />
+
+        <receiver
+            android:name=".painel.PainelBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".painel.PainelService"
