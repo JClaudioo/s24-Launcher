@@ -243,7 +243,7 @@ class MainActivity : ComponentActivity() {
                     enter = slideInVertically(tween(260)) { it / 3 } + fadeIn(tween(200)),
                     exit = slideOutVertically(tween(220)) { it / 3 } + fadeOut(tween(180)),
                 ) {
-                    CasaSheet(casaState, playing, casaActions(), tvState, tvActions(), casaInicio)
+                    CasaSheet(casaState, playing, casaActions(), tvState, tvActions(), casaInicio) { casaOpen = false }
                 }
                 // Tela Jogos: abre pelo card da tela inicial ou pela notificação do São Paulo
                 AnimatedVisibility(
