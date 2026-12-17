@@ -102,6 +102,7 @@ class PainelConfigActivity : ComponentActivity() {
         var colunas by remember { mutableIntStateOf(PainelPrefs.colunas(this)) }
         var alcaPos by remember { mutableIntStateOf(PainelPrefs.alcaPos(this)) }
         var alpha by remember { mutableIntStateOf(PainelPrefs.alpha(this)) }
+        var telaCheia by remember { mutableStateOf(PainelPrefs.sumirTelaCheia(this)) }
         val selecionados = remember {
             PainelPrefs.apps(this).ifEmpty {
                 PainelPrefs.padraoApps.filter { p -> todosApps.any { it.packageName == p } }
@@ -171,6 +172,26 @@ class PainelConfigActivity : ComponentActivity() {
                             onValueChangeFinished = { PainelPrefs.setAlpha(this@PainelConfigActivity, alpha) },
                             colors = coresSlider(),
                         )
+                    }
+                }
+
+                item { Rotulo("COMPORTAMENTO") }
+                item {
+                    Cartao {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Sumir em tela cheia", color = Ink, fontSize = 14.sp)
+                                Text("Esconde a alça em jogos e vídeos", color = Sub, fontSize = 12.sp)
+                            }
+                            Switch(
+                                checked = telaCheia,
+                                onCheckedChange = { telaCheia = it; PainelPrefs.setSumirTelaCheia(this@PainelConfigActivity, it); aplicarAlca() },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White, checkedTrackColor = Verde,
+                                    uncheckedThumbColor = Color.White, uncheckedTrackColor = Chip,
+                                ),
+                            )
+                        }
                     }
                 }
 

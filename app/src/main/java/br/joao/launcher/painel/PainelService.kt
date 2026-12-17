@@ -25,6 +25,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -342,6 +343,16 @@ class PainelService : Service() {
                 caixa.systemGestureExclusionRects =
                     listOf(android.graphics.Rect(0, 0, caixa.width, caixa.height))
             }
+        }
+
+        // some quando um app entra em tela cheia (jogo, vídeo): barra de status oculta
+        if (PainelPrefs.sumirTelaCheia(this)) {
+            caixa.setOnApplyWindowInsetsListener { v, insets ->
+                val top = insets.getInsets(WindowInsets.Type.statusBars()).top
+                if (painel == null) v.visibility = if (top > 0) View.VISIBLE else View.GONE
+                insets
+            }
+            runCatching { caixa.requestApplyInsets() }
         }
     }
 

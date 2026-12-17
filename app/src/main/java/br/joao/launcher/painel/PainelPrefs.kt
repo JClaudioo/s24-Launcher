@@ -25,6 +25,10 @@ object PainelPrefs {
     fun alcaPos(c: Context): Int = sp(c).getInt("alca_pos", 50).coerceIn(0, 100)
     fun setAlcaPos(c: Context, v: Int) = sp(c).edit().putInt("alca_pos", v.coerceIn(0, 100)).apply()
 
+    /** Esconde a alça quando um app está em tela cheia (jogos, vídeo). */
+    fun sumirTelaCheia(c: Context) = sp(c).getBoolean("sumir_tela_cheia", true)
+    fun setSumirTelaCheia(c: Context, v: Boolean) = sp(c).edit().putBoolean("sumir_tela_cheia", v).apply()
+
     /** Apps escolhidos (pacotes, em ordem). Vazio = usa a lista padrão. */
     fun apps(c: Context): List<String> =
         sp(c).getString("apps", "")!!.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
