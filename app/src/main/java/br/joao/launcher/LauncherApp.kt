@@ -3,8 +3,10 @@ package br.joao.launcher
 import android.app.Application
 import br.joao.launcher.data.BatteryMonitor
 import br.joao.launcher.data.WeatherRepository
+import br.joao.launcher.media.MediaMonitor
 import br.joao.launcher.widget.BatteryWidget
 import br.joao.launcher.widget.LockWidget
+import br.joao.launcher.widget.MediaWidget
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
@@ -47,6 +49,12 @@ class LauncherApp : Application() {
     lateinit var jogos: br.joao.launcher.data.JogosRepository
         private set
 
+    /** Monitor de mídia global: mantém o widget "Tocando agora" atualizado quando a faixa muda. */
+    private var mediaMonitor: MediaMonitor? = null
+
+    /** Ponte do Finanças com o PC (Syncthing). */
+    val financasBridge by lazy { br.joao.launcher.data.FinancasBridge(this) }
+
     private val scope = MainScope()
 
     override fun onCreate() {
@@ -67,5 +75,20 @@ class LauncherApp : Application() {
                 BatteryWidget.updateAll(this@LauncherApp)
             }
         }
+        // Widget "Tocando agora": atualiza a cada troca de faixa/estado (sem ficar consultando em intervalos).
+        mediaMonitor = MediaMonitor(this).also { it.start() }
+        scope.launch {
+            mediaMonitor?.state?.collect {
+                MediaWidget.updateAll(this@LauncherApp)
+            }
+        }
+        // Ponte do Finanças com o PC (ilha): espelha o resumo e aplica os lançamentos vindos do PC.
+        atualizarFinancasSync()
+    }
+
+    /** Liga ou desliga a ponte do Finanças conforme a preferência (chamada também pela tela de config). */
+    fun atualizarFinancasSync() {
+        if (br.joao.launcher.data.FinancasPrefs.ativo(this)) financasBridge.start()
+        else financasBridge.stop()
     }
 }

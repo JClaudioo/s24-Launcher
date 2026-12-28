@@ -101,6 +101,12 @@ object Financas {
         }
     }
 
+    /** JSON cru do resumo (o mesmo que o painel lê), para espelhar no arquivo do Syncthing. */
+    suspend fun resumoRaw(ctx: Context): String? = withContext(Dispatchers.IO) {
+        if (!instalado(ctx)) return@withContext null
+        runCatching { ctx.contentResolver.call(URI, "resumo", null, null)?.getString("json") }.getOrNull()
+    }
+
     /** Sucesso = mês em que o lançamento caiu ("nov/26"); falha = a mensagem para mostrar. */
     suspend fun lancar(ctx: Context, l: FinLancamento): Result<String> = withContext(Dispatchers.IO) {
         try {

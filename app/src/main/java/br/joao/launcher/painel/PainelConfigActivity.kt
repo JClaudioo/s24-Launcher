@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -47,7 +48,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import br.joao.launcher.LauncherApp
 import br.joao.launcher.data.AppRepository
+import br.joao.launcher.data.FinancasPrefs
 
 /** Tela de configuração do painel lateral (estilo Café). */
 class PainelConfigActivity : ComponentActivity() {
@@ -93,6 +96,15 @@ class PainelConfigActivity : ComponentActivity() {
         }
     }
 
+    /** Abre a tela do sistema para liberar o acesso a todos os arquivos (pasta do Syncthing). */
+    private fun abrirAcessoArquivos() {
+        runCatching {
+            startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+        }.onFailure {
+            runCatching { startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+        }
+    }
+
     // ---------- UI ----------
 
     @Composable
@@ -103,6 +115,7 @@ class PainelConfigActivity : ComponentActivity() {
         var alcaPos by remember { mutableIntStateOf(PainelPrefs.alcaPos(this)) }
         var alpha by remember { mutableIntStateOf(PainelPrefs.alpha(this)) }
         var telaCheia by remember { mutableStateOf(PainelPrefs.sumirTelaCheia(this)) }
+        var finSync by remember { mutableStateOf(FinancasPrefs.ativo(this)) }
         val selecionados = remember {
             PainelPrefs.apps(this).ifEmpty {
                 PainelPrefs.padraoApps.filter { p -> todosApps.any { it.packageName == p } }
@@ -191,6 +204,51 @@ class PainelConfigActivity : ComponentActivity() {
                                     uncheckedThumbColor = Color.White, uncheckedTrackColor = Chip,
                                 ),
                             )
+                        }
+                    }
+                }
+
+                item { Rotulo("FINANÇAS NO PC") }
+                item {
+                    Cartao {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Sincronizar com o PC", color = Ink, fontSize = 14.sp)
+                                Text("Lançar e ver faturas pela ilha (Syncthing)", color = Sub, fontSize = 12.sp)
+                            }
+                            Switch(
+                                checked = finSync,
+                                onCheckedChange = {
+                                    finSync = it
+                                    FinancasPrefs.setAtivo(this@PainelConfigActivity, it)
+                                    (application as? LauncherApp)?.atualizarFinancasSync()
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White, checkedTrackColor = Verde,
+                                    uncheckedThumbColor = Color.White, uncheckedTrackColor = Chip,
+                                ),
+                            )
+                        }
+                        if (finSync) {
+                            Spacer(Modifier.height(14.dp))
+                            Text("Pasta (configure a mesma no Syncthing):", color = Sub, fontSize = 12.sp)
+                            Text(FinancasPrefs.pasta(this@PainelConfigActivity), color = Ink, fontSize = 13.sp,
+                                modifier = Modifier.padding(top = 2.dp))
+                            Spacer(Modifier.height(12.dp))
+                            val temAcesso = Environment.isExternalStorageManager()
+                            Box(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                    .background(if (temAcesso) Chip else Accent)
+                                    .clickable { abrirAcessoArquivos() }
+                                    .padding(vertical = 11.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    if (temAcesso) "Acesso aos arquivos concedido" else "Dar acesso aos arquivos",
+                                    color = if (temAcesso) Sub else OnAccent, fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
                         }
                     }
                 }

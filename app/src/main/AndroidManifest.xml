@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Hospedar widgets de outros apps na tela inicial (o usuário autoriza cada widget na 1ª vez) -->
     <uses-permission android:name="android.permission.BIND_APPWIDGET" />
+
+    <!-- Pasta do Syncthing para a ponte do Finanças com o PC (o usuário libera em Configurações) -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <!-- Overlay flutuante do Casa (o usuário autoriza "Sobrepor a outros apps" uma vez) -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -136,6 +139,19 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/battery_widget_info" />
+        </receiver>
+
+        <!-- Widget 4x1 "Tocando agora" (Spotify e outros) para a tela inicial -->
+        <receiver
+            android:name=".widget.MediaWidget"
+            android:exported="true"
+            android:label="@string/widget_media_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/media_widget_info" />
         </receiver>
 
         <!-- "Desligar a TV em…": hora marcada para desligar a TV LG -->
