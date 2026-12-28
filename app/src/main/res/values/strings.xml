@@ -16,4 +16,7 @@
     <!-- Widget de baterias (tela inicial) -->
     <string name="widget_battery_label">Baterias</string>
     <string name="widget_battery_description">Baterias do celular, relógio e fones (quando conectados)</string>
+    <!-- Widget de música (tela inicial) -->
+    <string name="widget_media_label">Tocando agora</string>
+    <string name="widget_media_description">Música atual com capa e controles (Spotify e outros)</string>
 </resources>
